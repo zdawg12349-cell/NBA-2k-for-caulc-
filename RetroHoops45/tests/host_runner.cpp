@@ -10,6 +10,13 @@
 #include "gameplay/court.h"
 #include "gameplay/net.h"
 #include "teams/teams.h"
+#include "teams/roster.h"
+#include "gameplay/match.h"
+#include "gameplay/physics.h"
+#include "platform/display.h"
+#include "platform/input.h"
+#include "platform/nspire_platform.h"
+#include "interface/app.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -145,7 +152,84 @@ static int clipSheet(const char* out, int first, float tFixed, int one) {
     return 0;
 }
 
+// Run an AI-vs-AI match and save frames: rh45_host match <prefix> <first_s> <count> <step_s> [cam] [home] [away] [lebon]
+static int matchShots(const char* prefix, float first, int count, float step, int camMode, int home, int away, bool lebon) {
+    static roster::Player league[roster::LEAGUE_SIZE];
+    static game::Match m;
+    roster::generateLeague(league, roster::DEFAULT_SEED);
+    display::init();
+    game::Config cfg;
+    cfg.home = home; cfg.away = away;
+    cfg.humanTeam = -1;
+    cfg.quarterSec = 4 * 60;
+    cfg.league = league;
+    cfg.seed = 77;
+    cfg.quality = getenv("RH_Q") ? atoi(getenv("RH_Q")) : 2;
+    cfg.allowLebon = lebon;
+    cfg.mode = lebon ? game::MODE_QUICK : game::MODE_FRANCHISE;
+    teams::chooseUniforms(home, away, &cfg.homeUniformHome, &cfg.awayUniformHome);
+    game::init(m, cfg);
+    m.userCam = (uint8_t)camMode;
+    float t = 0;
+    for (int i = 0; i < count; ++i) {
+        float target = first + step * i;
+        while (t < target && !m.finished) { game::tick(m); t += phys::TICK; }
+        game::render(m, 1.0f);
+        char path[256];
+        snprintf(path, sizeof(path), "%s_%02d.png", prefix, i);
+        hostshot::savePng(path, display::buffer(), 320, 240, 2);
+        printf("%s: t=%.1f q%d %.1f  %d-%d  phase %d  tris %u ball (%.1f %.1f %.1f) mode %d holder %d\n", path, t, m.quarter, m.clock, m.score[0], m.score[1], m.phase,
+               (unsigned)raster::g_stats.tris, m.ball.ph.pos.x, m.ball.ph.pos.y, m.ball.ph.pos.z, m.ball.mode, m.ball.holder);
+        if (getenv("RH_DUMP")) for (int k = 0; k < 10; ++k) { const game::GPlayer& p = m.pl[m.lineup[k / 5][k % 5]]; printf("   p%d (%.1f %.1f) st %d\n", k, p.pos.x, p.pos.z, p.state); }
+    }
+    return 0;
+}
+
+// Drive the real application with a key script and save screenshots:
+//   rh45_host app <outdir> tokens...
+//   K:NAME  press key NAME for one frame     H:NAME / U:NAME  hold / release
+//   W:n     run n frames (1/30 s each)       S:name  screenshot <outdir>/name.png
+static input::Key keyByName(const char* n) {
+    for (int k = 0; k < input::KEY_COUNT; ++k)
+        if (!strcmp(input::keyName((input::Key)k), n)) return (input::Key)k;
+    printf("unknown key %s\n", n);
+    return input::KEY_COUNT;
+}
+
+static int appScript(const char* outdir, int argc, char** argv) {
+    platform::init(0, 0);
+    display::init();
+    app::init();
+    const float dt = 1.0f / 30.0f;
+    auto step = [&]() { input::poll(); app::frame(dt); };
+    for (int i = 0; i < argc; ++i) {
+        const char* t = argv[i];
+        if (!strncmp(t, "K:", 2)) {
+            input::Key k = keyByName(t + 2);
+            input::hostSetKey(k, true); step();
+            input::hostSetKey(k, false); step();
+        } else if (!strncmp(t, "H:", 2)) {
+            input::hostSetKey(keyByName(t + 2), true);
+        } else if (!strncmp(t, "U:", 2)) {
+            input::hostSetKey(keyByName(t + 2), false);
+        } else if (!strncmp(t, "W:", 2)) {
+            int n = atoi(t + 2);
+            for (int f = 0; f < n; ++f) step();
+        } else if (!strncmp(t, "S:", 2)) {
+            char path[512];
+            snprintf(path, sizeof(path), "%s/%s.png", outdir, t + 2);
+            hostshot::savePng(path, display::buffer(), 320, 240, 2);
+            printf("saved %s\n", path);
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc >= 3 && !strcmp(argv[1], "app")) return appScript(argv[2], argc - 3, argv + 3);
+    if (argc >= 3 && !strcmp(argv[1], "match"))
+        return matchShots(argv[2], argc > 3 ? (float)atof(argv[3]) : 5, argc > 4 ? atoi(argv[4]) : 4, argc > 5 ? (float)atof(argv[5]) : 2,
+                          argc > 6 ? atoi(argv[6]) : 0, argc > 7 ? atoi(argv[7]) : 0, argc > 8 ? atoi(argv[8]) : 5, argc > 9 && atoi(argv[9]));
     if (argc >= 3 && !strcmp(argv[1], "scene")) return sceneShot(argv[2], argc > 3 ? atoi(argv[3]) : 0);
     if (argc >= 3 && !strcmp(argv[1], "clips"))
         return clipSheet(argv[2], argc > 3 ? atoi(argv[3]) : 0, argc > 4 ? (float)atof(argv[4]) : 0.5f, argc > 5 ? atoi(argv[5]) : -1);

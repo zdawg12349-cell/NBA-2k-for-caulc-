@@ -35,6 +35,10 @@ struct Config {
     bool shotMeter = true;
     const roster::Player* league = 0; // league array (roster::LEAGUE_SIZE)
     bool allowLebon = false;        // Quick Play only: Cakers get LEBON
+    // Franchise: lineup order (league slots, starters first) and start energy per team
+    bool useOrder = false;
+    uint8_t order[2][8] = {{0, 1, 2, 3, 4, 5, 6, 7}, {0, 1, 2, 3, 4, 5, 6, 7}};
+    uint8_t energy[2][8] = {{100, 100, 100, 100, 100, 100, 100, 100}, {100, 100, 100, 100, 100, 100, 100, 100}};
 };
 
 // ------------------------------------------------------------------ stats
@@ -100,6 +104,7 @@ struct GPlayer {
     // condition & stats
     float energy = 100;
     uint8_t fouls = 0;
+    bool started = false;           // in the starting five
     Box box;
     float secAccum = 0;
     // intents (from human input or AI)
@@ -343,6 +348,8 @@ struct Match {
     bool replays = true;
     int8_t replaySubject = -1;
     bool replayPending = false;
+    bool replayForce = false;       // game winner / buzzer beater: always replayed
+    float lastReplayT = -100;
     float lastShotT = -10;
     float lastOopT = -100;
     int8_t jumpBallTipTo = -1;
@@ -368,6 +375,10 @@ void setInput(Match& m, const Input& in);
 // management
 bool substitute(Match& m, int team, int outId, int inId);   // applies at next dead ball if live
 bool callTimeout(Match& m, int team);
+void skipHalftime(Match& m);                        // only when cfg.halftimeSkippable
+void skipReplay(Match& m);
+void enableReplays(Match& m, bool on);
+bool inBonus(const Match& m, int foulingTeam);
 int playerId(int team, int slot);
 const char* playerName(const GPlayer& p);           // "F. LAST" or "LEBON"
 void notify(Match& m, int type, const char* text = 0);

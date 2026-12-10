@@ -3,6 +3,9 @@
 #include <stdarg.h>
 #include <string.h>
 #include <time.h>
+#include <stdlib.h>
+#include <sys/stat.h>
+#include "../src/platform/nspire_platform.h"
 
 namespace testfw {
 struct Entry { const char* suite; const char* name; TestFn fn; };
@@ -27,6 +30,12 @@ void note(const char* fmt, ...) {
 int main(int argc, char** argv) {
     using namespace testfw;
     const char* filter = argc > 1 ? argv[1] : 0;
+    // save-file tests write into a scratch folder, never into the project
+    mkdir("build", 0755);
+    mkdir("build/host", 0755);
+    mkdir("build/host/testdata", 0755);
+    setenv("RH_DATA_DIR", "build/host/testdata", 1);
+    platform::init(argc, argv);
     int run = 0, failed = 0;
     for (int i = 0; i < s_n; ++i) {
         if (filter && !strstr(s_tests[i].suite, filter) && !strstr(s_tests[i].name, filter)) continue;

@@ -161,10 +161,12 @@ void updateCamera(Match& m, float dt) {
         break;
     }
     default: {
-        float fx = clampf(f.x, -8.6f, 8.6f);
-        eye = Vec3(fx * 0.92f, 7.6f, 17.2f);
-        tgt = Vec3(fx, 0.9f, clampf(f.z * 0.3f, -2.5f, 2.5f) - 0.6f);
-        k = 2.8f;
+        // broadcast: high sideline camera that pans with the play
+        float lead = m.poss >= 0 && m.poss <= 1 ? court::hoopSign(m.attack[m.poss]) * 1.6f : 0.0f;
+        float fx = clampf(f.x + lead, -10.2f, 10.2f);
+        eye = Vec3(fx * 0.86f, 6.4f, 13.6f);
+        tgt = Vec3(fx, 0.9f, clampf(f.z * 0.35f, -2.8f, 2.8f) - 0.4f);
+        k = 2.6f;
         break;
     }
     }
@@ -193,7 +195,7 @@ void render(Match& m, float alpha) {
     gfx::Camera cam;
     cam.vw = display::W;
     cam.vh = display::H - 18;
-    cam.fovY = m.camMode == CAM_BROADCAST ? 0.78f : 0.92f;
+    cam.fovY = m.camMode == CAM_BROADCAST ? 0.74f : 0.92f;
     Vec3 eye = m.camEye;
     if (m.shake > 0) {
         float s = m.shake * 0.05f;

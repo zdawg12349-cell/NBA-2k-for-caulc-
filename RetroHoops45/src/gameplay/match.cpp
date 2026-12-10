@@ -120,7 +120,10 @@ int buildRoster(Match& m, int team, int leagueTeam) {
     const roster::Player* L = m.cfg.league;
     int n = 0;
     for (int s = 0; s < roster::PER_TEAM; ++s) {
-        setupPlayer(m, m.pl[playerId(team, n)], &L[roster::index(leagueTeam, s)], team, n);
+        int slot = m.cfg.useOrder ? (m.cfg.order[team][s] % roster::PER_TEAM) : s;
+        GPlayer& p = m.pl[playerId(team, n)];
+        setupPlayer(m, p, &L[roster::index(leagueTeam, slot)], team, n);
+        if (m.cfg.useOrder) p.energy = (float)(m.cfg.energy[team][s] > 100 ? 100 : (m.cfg.energy[team][s] < 20 ? 20 : m.cfg.energy[team][s]));
         ++n;
     }
     for (int i = 0; i < 5; ++i) m.lineup[team][i] = (int8_t)playerId(team, i);
@@ -132,7 +135,7 @@ int buildRoster(Match& m, int team, int leagueTeam) {
     }
     for (int i = n; i < MAX_ROSTER; ++i) m.pl[playerId(team, i)].active = false;
     m.rosterN[team] = n;
-    for (int i = 0; i < 5; ++i) m.pl[m.lineup[team][i]].onCourt = true;
+    for (int i = 0; i < 5; ++i) { m.pl[m.lineup[team][i]].onCourt = true; m.pl[m.lineup[team][i]].started = true; }
     return n;
 }
 
@@ -170,8 +173,11 @@ bool init(Match& m, const Config& cfg) {
         for (int i = 0; i < m.rosterN[t]; ++i) {
             GPlayer& p = m.pl[playerId(t, i)];
             float s = t == 0 ? -1.0f : 1.0f;
-            if (p.onCourt) placePlayer(p, Vec2(s * (2.0f + (float)i * 1.2f), (float)(i - 2) * 1.6f), t == 0 ? PI * 0.5f : -PI * 0.5f);
-            else {
+            if (p.onCourt) {
+                placePlayer(p, Vec2(s * (2.0f + (float)i * 1.2f), (float)(i - 2) * 1.6f), t == 0 ? PI * 0.5f : -PI * 0.5f);
+                p.state = PS_FREE;
+                p.an.reset(CLIP_IDLE);
+            } else {
                 placePlayer(p, Vec2(s * (4.4f + (float)i * 0.75f), -9.6f), 0);
                 p.state = PS_BENCH;
                 p.an.reset(CLIP_SIT);
@@ -464,6 +470,19 @@ static void beginPeriod(Match& m) {
     Vec3 own = hoopPos(m, 1 - team);  // the basket the team defends
     setupInbound(m, team, Vec2(0, court::HALF_WID + 0.55f), false);
     (void)own;
+}
+
+void skipHalftime(Match& m) {
+    if (m.phase == PH_HALFTIME && m.cfg.halftimeSkippable && m.phaseT < m.cfg.halftimeSec) m.phaseT = m.cfg.halftimeSec;
+}
+
+void enableReplays(Match& m, bool on) {
+    if (on && !m.replay) m.replay = replayCreate();
+    m.replays = on && m.replay;
+}
+
+void skipReplay(Match& m) {
+    if (m.replayActive) replaySkip(m);
 }
 
 static void updatePhaseTimers(Match& m) {

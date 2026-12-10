@@ -293,6 +293,7 @@ void beginFrame(const Camera& cam, uint16_t* color, uint16_t* depth, int w, int 
     s_f16 = (int32_t)(s_cam.focal * 16.0f);
     if (s_ambQ8 == 0 && s_keyQ8 == 0) setLight(s_light, 0.38f, 0.55f, 0.22f);
     memset(&g_frame, 0, sizeof(g_frame));
+    raster::resetStats();
 }
 
 void clearBackground(uint16_t top, uint16_t bottom) {

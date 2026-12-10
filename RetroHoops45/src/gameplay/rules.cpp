@@ -12,7 +12,7 @@ using namespace m3d;
 namespace game {
 
 static int teamOfHoop(const Match& m, int hoop) { return m.attack[0] == hoop ? 0 : 1; }
-static bool inBonus(const Match& m, int team) { return m.teamFouls[team] > (m.quarter > 4 ? 3 : 4); }
+bool inBonus(const Match& m, int team) { return m.teamFouls[team] > (m.quarter > 4 ? 3 : 4); }
 static bool lastTwoMinutes(const Match& m) { return m.quarter >= 4 && m.clock <= 120.0f; }
 static float playerMass(const GPlayer& p) { return 0.6f + p.info->attr[roster::A_STRENGTH] * 0.008f + p.scale * 0.6f; }
 
@@ -58,7 +58,7 @@ static void addPoints(Match& m, int team, int pts) {
     if (m.quarter >= 4 && m.clock < 5.0f && before <= 0 && after > 0) {
         notify(m, N_GAME_WINNER);
         stadium::crowdReact(stadium::R_BIGSHOT, team);
-        if (m.replays && m.ball.shooter >= 0) { m.replayPending = true; m.replaySubject = m.ball.shooter; }
+        if (m.replays && m.ball.shooter >= 0) { m.replayPending = true; m.replayForce = true; m.replaySubject = m.ball.shooter; }
     }
 }
 
@@ -143,7 +143,7 @@ void onBasket(Match& m, int hoop) {
     GPlayer& sp = m.pl[scorer];
     if (m.periodEndPending || (m.clock <= 0.05f && clockWasRunning)) {
         notify(m, N_BUZZER);
-        if (m.replays) { m.replayPending = true; m.replaySubject = (int8_t)scorer; }
+        if (m.replays) { m.replayPending = true; m.replayForce = true; m.replaySubject = (int8_t)scorer; }
     }
     // reactions (never a "miss" reaction for a make)
     if ((three || dunk) && !sp.hasBall) sp.contactThisAction = sp.contactThisAction;  // celebration starts on landing
@@ -991,12 +991,15 @@ void updateWhistle(Match& m) {
     }
     float hold = m.whistle == WH_NONE ? 1.1f : 1.7f;
     if (m.phaseT < hold) return;
-    if (m.replayPending && m.replays && m.replay) {
+    if (m.replayPending && m.replays && m.replay && (m.replayForce || m.time - m.lastReplayT > 40.0f)) {
         m.replayPending = false;
+        m.replayForce = false;
+        m.lastReplayT = m.time;
         replayBegin(m, m.replaySubject);
         return;
     }
     m.replayPending = false;
+    m.replayForce = false;
     applyQueuedSubs(m);
     autoSubs(m, false);
     applyQueuedSubs(m);

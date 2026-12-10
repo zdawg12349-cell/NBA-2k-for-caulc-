@@ -71,6 +71,11 @@ float greenWindow(const Match& m, const GPlayer& p, int type) {
     default: break;
     }
     if (three && type != SH_THREE) w *= 0.92f;
+    // deep shots: the window closes quickly beyond NBA range (no green half-court heaves)
+    if (type != SH_FREE_THROW) {
+        float d = distToOwnTarget(m, p);
+        if (d > 8.0f) w *= fmax_(0.12f, 1.0f - (d - 8.0f) * 0.2f);
+    }
     if (m.cfg.humanTeam >= 0 && p.team == m.cfg.humanTeam) {
         static const float D[3] = {1.4f, 1.0f, 0.72f};
         w *= D[m.cfg.difficulty];
@@ -341,7 +346,7 @@ static void slam(Match& m, GPlayer& p, bool oop) {
         stadium::crowdReact(stadium::R_DUNK, p.team);
     }
     for (int i = 0; i < 5; ++i) onCourt(m, p.team, i)->paintT = 0;
-    if (m.replays && make) { m.replayPending = true; m.replaySubject = (int8_t)id; }
+    if (m.replays && make && (oop || (rnd(m) % 3) == 0)) { m.replayPending = true; m.replaySubject = (int8_t)id; }
 }
 
 void finishShotRelease(Match& m, GPlayer& p, float err) {
