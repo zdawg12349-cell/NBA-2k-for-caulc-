@@ -1,0 +1,9 @@
+--- /tmp/claude-0/s/709359242264/scratchpad/libsyscalls.Makefile.orig	2026-12-10 02:35:44.423951226 +0000
++++ libsyscalls/Makefile	2026-12-10 02:36:10.463464439 +0000
+@@ -1,5 +1,5 @@
+ CFLAGS := -mcpu=arm926ej-s -std=c11 -nostdlib -O3 -fPIE -mlong-calls -Wall -Werror -I ../include/ -I ../thirdparty/nspire-io/include/ -D_TINSPIRE -ffunction-sections -fdata-sections
+-CXXFLAGS := -mcpu=arm926ej-s -std=c++11 -nostdlib -O3 -fPIE -fno-exceptions -fno-rtti -mlong-calls -Wall -Werror -I ../include/ -I ../thirdparty/nspire-io/include/ -D_TINSPIRE -ffunction-sections -fdata-sections
++CXXFLAGS := -DPATH_MAX=1024 -mcpu=arm926ej-s -std=c++11 -nostdlib -O3 -fPIE -fno-exceptions -fno-rtti -mlong-calls -Wall -Werror -I ../include/ -I ../thirdparty/nspire-io/include/ -D_TINSPIRE -ffunction-sections -fdata-sections
+ 
+ AR_FILE := ../lib/libsyscalls.a
+ AR_FILE_NSPIREIO := ../lib/libsyscalls_nspireio.a
