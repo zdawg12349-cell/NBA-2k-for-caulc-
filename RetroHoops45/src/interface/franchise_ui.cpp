@@ -476,7 +476,7 @@ static void frRoster() {
     int n = roster::PER_TEAM + 1;           // + AUTO LINEUP
     g.sel = ui::vertical(g.sel, n);
     char buf[64];
-    font::text(14, 29, "POS", ui::ORANGE);
+    font::text(15, 29, "POS", ui::ORANGE);
     font::text(36, 29, "NAME", ui::ORANGE);
     font::textRight(122, 29, "OVR", ui::ORANGE);
     font::textRight(146, 29, "AGE", ui::ORANGE);
@@ -490,8 +490,8 @@ static void frRoster() {
         raster::fillRect(4, y - 2, 176, 13, marked ? 0x6180 : (sel ? 0x4208 : 0x18C3));
         if (sel) raster::rect(4, y - 2, 176, 13, ui::YELLOW);
         uint16_t col = i < 5 ? ui::WHITE : 0xC618;
-        if (i < 5) font::text(7, y + 1, "S", ui::YELLOW);
-        font::text(14, y + 1, i < 5 ? roster::posName(i) : roster::posName(p.pos), col);
+        if (i < 5) font::text(6, y + 1, "S", ui::YELLOW);
+        font::text(15, y + 1, i < 5 ? roster::posName(i) : roster::posName(p.pos), col);
         font::text(36, y + 1, p.last, col);
         snprintf(buf, sizeof(buf), "%d", p.ovr);
         font::textRight(122, y + 1, buf, col);

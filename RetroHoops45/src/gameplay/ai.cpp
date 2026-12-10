@@ -503,9 +503,12 @@ static void reboundAI(Match& m, GPlayer& p, int rank) {
                 // box out: get between my man and the rim
                 Vec2 tgt = man.pos + (rimXZ - man.pos).norm() * 0.75f;
                 walkTo(p, tgt, 1.0f);
-                if ((p.pos - tgt).len() < 0.6f && p.an.clip != CLIP_BOX_OUT && canAct(p)) {
-                    p.facing = facingOf(man.pos - p.pos) + PI;
-                    p.an.play(CLIP_BOX_OUT, 0.12f);
+                if ((p.pos - tgt).len() < 0.6f && canAct(p)) {
+                    p.boxOut = 1.0f;             // sealed: holds the spot in body contact
+                    if (p.an.clip != CLIP_BOX_OUT) {
+                        p.facing = facingOf(man.pos - p.pos) + PI;
+                        p.an.play(CLIP_BOX_OUT, 0.12f);
+                    }
                 }
                 return;
             }

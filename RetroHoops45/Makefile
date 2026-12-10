@@ -3,9 +3,9 @@
 #
 #   make            release build  -> dist/RetroHoops45.tns
 #   make release    same as above
-#   make debug      debug build    -> dist/RetroHoops45_debug.tns (FPS overlay, -Og -g)
+#   make debug      debug build    -> dist/RetroHoops45_debug.tns (-Og -g, FPS overlay forced on)
 #   make test       build + run the host (Linux) automated test-suite
-#   make host       host tools: build/host/rh45_host (bench, screenshots, AI demo)
+#   make host       host tools: build/host/rh45_host (bench, screenshots, scripted app runs)
 #   make desktop    playable SDL2 desktop build (needs libsdl2-dev)
 #   make assets     regenerate src/generated/*.h from assets/ (python3)
 #   make zip        source archive -> dist/RetroHoops45_source.zip
@@ -53,7 +53,8 @@ COMMON_FLAGS := -std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics \
 DEV_FLAGS_REL := $(COMMON_FLAGS) -marm -O2 -fomit-frame-pointer -DNDEBUG
 DEV_FLAGS_DBG := $(COMMON_FLAGS) -marm -Og -g -DRH_DEBUG
 DEV_LDFLAGS   := $(COMPAT_LDFLAGS) -Wl,--gc-sections
-ZEHNFLAGS     := --name "Retro Hoops 45" --author "RetroHoops45 project" --version 100 \
+# genzehn accepts each option once: the program name is passed separately per build
+ZEHNFLAGS     := --author "RetroHoops45 project" --version 100 \
                  --notice "Original retro 3D basketball for TI-Nspire CX II" \
                  --240x320-support true --uses-lcd-blit true --compress
 
@@ -91,14 +92,14 @@ $(BUILD)/nspire-debug/$(EXE).elf: $(DBG_OBJ)
 
 $(DIST)/$(EXE).tns: $(BUILD)/nspire-release/$(EXE).elf
 	@mkdir -p $(DIST)
-	$(GENZEHN) --input $< --output $(BUILD)/nspire-release/$(EXE).zehn $(ZEHNFLAGS)
+	$(GENZEHN) --input $< --output $(BUILD)/nspire-release/$(EXE).zehn --name "Retro Hoops 45" $(ZEHNFLAGS)
 	$(MAKEPRG) $(BUILD)/nspire-release/$(EXE).zehn $@
 	@$(GENZEHN) --info --input $(BUILD)/nspire-release/$(EXE).zehn | head -12
 	@ls -l $@
 
 $(DIST)/$(EXE)_debug.tns: $(BUILD)/nspire-debug/$(EXE).elf
 	@mkdir -p $(DIST)
-	$(GENZEHN) --input $< --output $(BUILD)/nspire-debug/$(EXE).zehn $(ZEHNFLAGS) --name "Retro Hoops 45 DBG"
+	$(GENZEHN) --input $< --output $(BUILD)/nspire-debug/$(EXE).zehn --name "Retro Hoops 45 DBG" $(ZEHNFLAGS)
 	$(MAKEPRG) $(BUILD)/nspire-debug/$(EXE).zehn $@
 
 # --- host ----------------------------------------------------------------------
@@ -133,7 +134,7 @@ assets:
 zip:
 	@mkdir -p $(DIST)
 	cd .. && rm -f RetroHoops45/$(DIST)/$(EXE)_source.zip && \
-	  zip -qr RetroHoops45/$(DIST)/$(EXE)_source.zip RetroHoops45 -x 'RetroHoops45/build/*' 'RetroHoops45/$(DIST)/*.zip'
+	  zip -qr RetroHoops45/$(DIST)/$(EXE)_source.zip RetroHoops45 -x 'RetroHoops45/build/*' 'RetroHoops45/$(DIST)/*.zip' 'RetroHoops45/$(DIST)/*_debug.tns'
 	@ls -l $(DIST)/$(EXE)_source.zip
 
 clean:

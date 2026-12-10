@@ -625,7 +625,7 @@ void setupInbound(Match& m, int team, const Vec2& spot, bool baseline) {
     b.tryCounts = false;
     m.inboundT = 0;
     setPhase(m, PH_INBOUND);
-    if (m.afterScore && !lastTwoMinutes(m) && m.clock > 0 && !m.practice) m.clockRun = true;
+    if (m.afterScore && !lastTwoMinutes(m) && m.clock > 0) m.clockRun = true;
     m.clockStartsOnTouch = !m.clockRun;
     if (m.cfg.humanTeam == team) m.human = best;
     else humanAutoSwitch(m);

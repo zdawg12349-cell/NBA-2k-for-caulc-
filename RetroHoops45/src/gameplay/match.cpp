@@ -151,7 +151,6 @@ bool init(Match& m, const Config& cfg) {
     if (!cfg.league) return false;
     buildRoster(m, 0, cfg.home);
     buildRoster(m, 1, cfg.away);
-    m.practice = cfg.mode == MODE_PRACTICE;
     // presentation resources: everything per game lives in the renderer arena
     gfx::arenaReset(0);
     if (!stadium::build(cfg.home, cfg.away, cfg.quality)) return false;
@@ -190,24 +189,7 @@ bool init(Match& m, const Config& cfg) {
         m.refs[r].an.reset(CLIP_IDLE);
     }
     recomputeMarks(m);
-    if (m.practice) {
-        // practice: one team on the floor, ball in hand at the top of the key
-        for (int i = 0; i < 5; ++i) {
-            GPlayer* d = onCourt(m, 1, i);
-            d->onCourt = false; d->active = false;
-        }
-        m.clock = 9999;
-        m.poss = cfg.humanTeam >= 0 ? cfg.humanTeam : 0;
-        setPhase(m, PH_LIVE);
-        GPlayer& pg = *onCourt(m, m.poss, 0);
-        Vec3 h = hoopPos(m, m.poss);
-        placePlayer(pg, Vec2(h.x - court::hoopSign(m.attack[m.poss]) * 7.5f, 0), m.attack[m.poss] ? PI * 0.5f : -PI * 0.5f);
-        giveBall(m, pg, false);
-        m.clockRun = false;
-        m.shotClockOn = false;
-    } else {
-        setPhase(m, PH_INTRO);
-    }
+    setPhase(m, PH_INTRO);
     m.camInit = false;
     return true;
 }
@@ -225,16 +207,13 @@ void setPhase(Match& m, int ph) {
     if (ph != PH_LIVE && ph != PH_JUMPBALL && !keep) stopClock(m);
 }
 
-void startClock(Match& m) {
-    if (m.practice) return;
-    m.clockRun = true;
-}
+void startClock(Match& m) { m.clockRun = true; }
 void stopClock(Match& m) { m.clockRun = false; }
 
 void resetShotClock(Match& m, float secs) {
     m.shotClock = secs;
     // the shot clock is switched off when less game time than shot time remains
-    m.shotClockOn = !m.practice && m.clock > secs;
+    m.shotClockOn = m.clock > secs;
 }
 
 void newPossession(Match& m, int team, bool resetShot) {
@@ -358,7 +337,7 @@ void autoSubs(Match& m, bool force) {
 }
 
 bool callTimeout(Match& m, int team) {
-    if (m.timeouts[team] <= 0 || m.practice) return false;
+    if (m.timeouts[team] <= 0) return false;
     // a team may call timeout when it has the ball or the ball is dead
     bool own = (m.ball.holder >= 0 && teamOf(m.ball.holder) == team) || isDeadBall(m);
     if (!own || m.phase == PH_FREETHROW || m.phase == PH_GAME_OVER || m.phase == PH_HALFTIME) return false;
@@ -407,7 +386,7 @@ void addStatSeconds(Match& m, float dt) {
                 p.secAccum += dt;
                 if (p.secAccum >= 1.0f) { p.secAccum -= 1.0f; if (p.box.sec < 65000) ++p.box.sec; }
             }
-            if (live && !m.practice) {
+            if (live) {
                 float act = 0.55f + 0.5f * clampf(p.speedNow / 6.5f, 0, 1.2f) + (p.wantSprint ? 0.35f : 0.0f);
                 float sta = 1.35f - (float)p.info->attr[roster::A_STAMINA] / 99.0f * 0.7f;
                 p.energy -= dt * drainBase * act * sta;

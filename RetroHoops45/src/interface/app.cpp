@@ -367,36 +367,38 @@ static void postgameScreen() {
         for (int side = 0; side < 2; ++side) {
             int team = side == 0 ? m.cfg.home : m.cfg.away;
             int cx = side == 0 ? 70 : 250;
-            ui::emblem(team, cx, 52, 18);
-            font::textCenteredShadow(cx, 74, teams::name(team), ui::WHITE, 0, 1);
+            ui::emblem(team, cx, 42, 14);
+            font::textCenteredShadow(cx, 59, teams::name(team), ui::WHITE, 0, 1);
             snprintf(buf, sizeof(buf), "%d", m.score[side]);
-            font::bigShadow(cx - font::bigWidth(buf, 3) / 2, 86, buf, (m.finished && m.score[side] > m.score[1 - side]) ? ui::YELLOW : ui::WHITE, 0, 3);
+            font::bigShadow(cx - font::bigWidth(buf, 3) / 2, 68, buf, (m.finished && m.score[side] > m.score[1 - side]) ? ui::YELLOW : ui::WHITE, 0, 3);
         }
-        font::textCentered(160, 96, m.quarter > 4 ? "OVERTIME" : "", ui::ORANGE);
-        // quarter scores
+        if (m.quarter > 4) font::textCentered(160, 80, m.quarter > 5 ? "MULTIPLE OT" : "OVERTIME", ui::ORANGE);
+        // quarter scores (left) and player of the game (right)
         int nq = m.quarter < 4 ? 4 : m.quarter;
         if (nq > 7) nq = 7;
-        int x0 = 160 - (nq * 22 + 40) / 2;
-        font::text(x0, 122, "   ", ui::ORANGE);
+        int qx = 12, qw = nq > 4 ? 19 : 24;
         for (int q = 0; q < nq; ++q) {
-            if (q < 4) snprintf(buf, sizeof(buf), "Q%d", q + 1); else snprintf(buf, sizeof(buf), "OT%d", q - 3);
-            font::text(x0 + 40 + q * 22, 122, buf, ui::ORANGE);
+            if (q < 4) snprintf(buf, sizeof(buf), "Q%d", q + 1); else snprintf(buf, sizeof(buf), "O%d", q - 3);
+            font::textRight(qx + 44 + q * qw, 106, buf, ui::ORANGE);
         }
         for (int side = 0; side < 2; ++side) {
-            font::text(x0, 132 + side * 10, teams::abbr(side == 0 ? m.cfg.home : m.cfg.away), ui::WHITE);
+            font::text(qx, 115 + side * 9, teams::abbr(side == 0 ? m.cfg.home : m.cfg.away), ui::WHITE);
             for (int q = 0; q < nq; ++q) {
                 snprintf(buf, sizeof(buf), "%d", m.qscore[side][q < 10 ? q : 9]);
-                font::text(x0 + 40 + q * 22, 132 + side * 10, buf, ui::WHITE);
+                font::textRight(qx + 44 + q * qw, 115 + side * 9, buf, ui::WHITE);
             }
         }
         if (potg >= 0) {
             const game::GPlayer& p = m.pl[potg];
-            snprintf(buf, sizeof(buf), "PLAYER OF THE GAME: %s", game::playerName(p));
-            font::textCenteredShadow(160, 158, buf, ui::YELLOW, 0, 1);
-            snprintf(buf, sizeof(buf), "%d PTS  %d REB  %d AST  %d STL  %d BLK", p.box.pts, p.box.oreb + p.box.dreb, p.box.ast, p.box.stl, p.box.blk);
-            font::textCentered(160, 170, buf, ui::WHITE);
+            font::textCentered(250, 104, "PLAYER OF THE GAME", ui::ORANGE);
+            font::textCenteredShadow(250, 113, game::playerName(p), ui::YELLOW, 0, 1);
+            snprintf(buf, sizeof(buf), "%d PTS  %d REB  %d AST", p.box.pts, p.box.oreb + p.box.dreb, p.box.ast);
+            font::textCentered(250, 122, buf, ui::WHITE);
+            snprintf(buf, sizeof(buf), "%d STL  %d BLK  %d/%d FG", p.box.stl, p.box.blk, p.box.fgm, p.box.fga);
+            font::textCentered(250, 131, buf, ui::WHITE);
         }
-        hud::teamTotals(m, 184 - 2);
+        raster::hline(10, display::W - 11, 141, ui::GREY);
+        hud::teamTotals(m, 146);
     } else {
         ui::title(g.page == 1 ? "HOME BOX SCORE" : "AWAY BOX SCORE");
         hud::boxScore(m, g.page - 1, 30, potg);
@@ -728,6 +730,9 @@ static void messageScreen() {
 // ------------------------------------------------------------------ main loop
 void init() {
     settings::load(g.cfg);
+#ifdef RH_DEBUG
+    g.cfg.showFps = 1;          // debug build: FPS / frame-time overlay always on
+#endif
     roster::generateLeague(g_league, roster::DEFAULT_SEED);
     bool hh, ah;
     teams::chooseUniforms(g.quick.home, g.quick.away, &hh, &ah);

@@ -92,9 +92,11 @@ static uint32_t crossed(int c, float a, float b, bool loop) {
 
 void Animator::reset(int c) {
     clip = (int16_t)c; t = 0; rate = 1; mirror = false; finished = false;
-    clip2 = -1; w2 = 0; upper = -1; uw = uwTarget = 0; fade = fadeDur = 0;
+    clip2 = -1; w2 = 0; upper = -1; uw = uwTarget = 0;
+    fade = 1; fadeDur = 0;          // no cross-fade: the clip shows from the first evaluate()
     fired = ufired = 0;
     sampleClip(c, 0, false, last);
+    from = last;
 }
 
 void Animator::play(int c, float fadeSec, bool mirrored, float playRate) {

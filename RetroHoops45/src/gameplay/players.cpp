@@ -439,6 +439,7 @@ static void updateOne(Match& m, GPlayer& p) {
     if (p.lockT > 0) p.lockT -= DT;
     if (p.beatenT > 0) p.beatenT -= DT;
     if (p.cooldown > 0) p.cooldown -= DT;
+    if (p.boxOut > 0) p.boxOut = fmax_(0.0f, p.boxOut - DT * 1.5f);   // a seal fades ~0.7 s after it is released
     if (p.wantBallT > 0) p.wantBallT -= DT;
     p.an.update(DT);
     Animator& an = p.an;
@@ -637,6 +638,11 @@ void updatePlayers(Match& m) {
 }
 
 // ------------------------------------------------------------------ collisions
+// Extra body mass while sealing a box-out (rebounding technique and strength).
+static float boxOutHold(const GPlayer& p) {
+    return 0.8f + p.info->attr[roster::A_REBOUND] * 0.012f + p.info->attr[roster::A_STRENGTH] * 0.006f;
+}
+
 void separatePlayers(Match& m) {
     m.ncontacts = 0;
     int ids[10];
@@ -662,9 +668,11 @@ void separatePlayers(Match& m) {
             float dist = fsqrt(dist2);
             Vec2 nrm = dist > 1e-4f ? d * (1.0f / dist) : Vec2(1, 0);
             float overlap = rr - dist;
-            // mass: strength and size
+            // mass: strength and size; a player sealing a box-out is much harder to move
             float ma = 0.6f + a.info->attr[roster::A_STRENGTH] * 0.008f + a.scale * 0.6f;
             float mb = 0.6f + b.info->attr[roster::A_STRENGTH] * 0.008f + b.scale * 0.6f;
+            if (a.boxOut > 0) ma *= 1.0f + a.boxOut * boxOutHold(a);
+            if (b.boxOut > 0) mb *= 1.0f + b.boxOut * boxOutHold(b);
             float wa = mb / (ma + mb), wb = ma / (ma + mb);
             a.pos -= nrm * (overlap * wa);
             b.pos += nrm * (overlap * wb);

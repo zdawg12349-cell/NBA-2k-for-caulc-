@@ -17,6 +17,9 @@
 #include "platform/input.h"
 #include "platform/nspire_platform.h"
 #include "interface/app.h"
+#include "interface/hud.h"
+#include "system/franchise.h"
+#include "system/settings.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -225,7 +228,74 @@ static int appScript(const char* outdir, int argc, char** argv) {
     return 0;
 }
 
+// Desktop benchmark of the real engine: rh45_host bench [seconds]
+// For each graphics quality: an AI-vs-AI match, rendered every other tick
+// (the device targets 30 FPS with 60 Hz physics). Reports host CPU time per
+// rendered frame and per physics tick, triangle and pixel counts, and the
+// sizes of the big runtime structures. Host numbers are NOT device numbers.
+static int bench(float seconds) {
+    static roster::Player league[roster::LEAGUE_SIZE];
+    static game::Match m;
+    roster::generateLeague(league, roster::DEFAULT_SEED);
+    display::init();
+    static const char* QN[3] = {"LOW", "MED", "HIGH"};
+    printf("RETRO HOOPS 45 host benchmark (%.0f s of game time per quality)\n", (double)seconds);
+    for (int q = 0; q < 3; ++q) {
+        game::Config cfg;
+        cfg.home = 0; cfg.away = 5;
+        cfg.humanTeam = -1;
+        cfg.quarterSec = 4 * 60;
+        cfg.league = league;
+        cfg.seed = 77;
+        cfg.quality = q;
+        cfg.mode = game::MODE_FRANCHISE;
+        teams::chooseUniforms(cfg.home, cfg.away, &cfg.homeUniformHome, &cfg.awayUniformHome);
+        // the arena's own share of the mesh arena (stands, furniture, LED boards)
+        gfx::arenaReset(0);
+        stadium::build(cfg.home, cfg.away, q);
+        uint32_t stadiumMesh = gfx::arenaUsed();
+        uint32_t arenaTotal = stadiumMesh + stadium::textureMemoryBytes() + stadium::crowdMemoryBytes();
+        printf("  %-4s  ARENA + CROWD: meshes %u B + court textures %u B + crowd %u B = %u B (%.2f MB)\n", QN[q], (unsigned)stadiumMesh,
+               (unsigned)stadium::textureMemoryBytes(), (unsigned)stadium::crowdMemoryBytes(), (unsigned)arenaTotal, arenaTotal / 1048576.0);
+        game::init(m, cfg);
+        int ticks = (int)(seconds * 60.0f), frames = 0;
+        uint64_t tickUs = 0, drawUs = 0, worstDraw = 0;
+        uint64_t tris = 0, pixels = 0, maxTris = 0;
+        hud::Options ho;
+        for (int i = 0; i < ticks && !m.finished; ++i) {
+            uint64_t t0 = platform::timeUs();
+            game::tick(m);
+            uint64_t t1 = platform::timeUs();
+            tickUs += t1 - t0;
+            if (i & 1) continue;
+            game::render(m, 1.0f);
+            hud::draw(m, ho);
+            uint64_t t2 = platform::timeUs();
+            uint64_t d = t2 - t1;
+            drawUs += d;
+            if (d > worstDraw) worstDraw = d;
+            tris += raster::g_stats.tris;
+            pixels += raster::g_stats.pixels;
+            if (raster::g_stats.tris > maxTris) maxTris = raster::g_stats.tris;
+            ++frames;
+        }
+        if (!frames) frames = 1;
+        double fms = drawUs / 1000.0 / frames, tms = tickUs / 1000.0 / (ticks ? ticks : 1);
+        printf("  %-4s  mesh arena %u of %u B (arena + players + hoops), crowd %u spectators (%u B), court textures %u B\n", QN[q], (unsigned)gfx::arenaUsed(),
+               (unsigned)gfx::arenaCapacity(), (unsigned)stadium::crowdCount(), (unsigned)stadium::crowdMemoryBytes(),
+               (unsigned)stadium::textureMemoryBytes());
+        printf("  %-4s  frame %.3f ms (worst %.3f)  tick %.3f ms  tris avg %llu max %llu  pixels avg %llu  -> host %.0f FPS\n", QN[q], fms,
+               worstDraw / 1000.0, tms, (unsigned long long)(tris / frames), (unsigned long long)maxTris,
+               (unsigned long long)(pixels / frames), 1000.0 / (fms + 2 * tms));
+    }
+    printf("sizes: MeshBuilder (build-time scratch) %u B, Match %u B, franchise::State %u B, league %u B, Settings %u B, framebuffer %u B, depth %u B\n",
+           (unsigned)sizeof(gfx::MeshBuilder), (unsigned)sizeof(game::Match), (unsigned)sizeof(franchise::State), (unsigned)sizeof(league), (unsigned)sizeof(settings::Settings),
+           (unsigned)(320 * 240 * 2), (unsigned)(320 * 240 * 2));
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc >= 2 && !strcmp(argv[1], "bench")) return bench(argc > 2 ? (float)atof(argv[2]) : 60.0f);
     if (argc >= 3 && !strcmp(argv[1], "app")) return appScript(argv[2], argc - 3, argv + 3);
     if (argc >= 3 && !strcmp(argv[1], "match"))
         return matchShots(argv[2], argc > 3 ? (float)atof(argv[3]) : 5, argc > 4 ? atoi(argv[4]) : 4, argc > 5 ? (float)atof(argv[5]) : 2,
@@ -233,6 +303,10 @@ int main(int argc, char** argv) {
     if (argc >= 3 && !strcmp(argv[1], "scene")) return sceneShot(argv[2], argc > 3 ? atoi(argv[3]) : 0);
     if (argc >= 3 && !strcmp(argv[1], "clips"))
         return clipSheet(argv[2], argc > 3 ? atoi(argv[3]) : 0, argc > 4 ? (float)atof(argv[4]) : 0.5f, argc > 5 ? atoi(argv[5]) : -1);
-    printf("usage: rh45_host scene <out.png> [cam]\n");
+    printf("usage: rh45_host bench [seconds]\n"
+           "       rh45_host scene <out.png> [cam]\n"
+           "       rh45_host clips <out.png> [first] [t] [one]\n"
+           "       rh45_host match <prefix> <first_s> <count> <step_s> [cam] [home] [away] [lebon]\n"
+           "       rh45_host app <outdir> K:KEY H:KEY U:KEY W:frames S:name ...\n");
     return 1;
 }

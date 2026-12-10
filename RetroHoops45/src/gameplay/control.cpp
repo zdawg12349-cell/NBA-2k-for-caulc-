@@ -99,6 +99,19 @@ void applyHumanInput(Match& m) {
     }
     bool defense = p.team != m.poss;
     bool looseBall = b.holder < 0 && (b.mode == BM_LOOSE || (b.mode == BM_SHOT && b.shotTouchedRim));
+    // box-out: standing still between your man and the rim while a shot is up seals him
+    if (defense && b.mode == BM_SHOT && !b.shotTouchedRim && p.mark >= 0 && p.state == PS_FREE && mv.len2() < 0.04f && canAct(p)) {
+        GPlayer& man = m.pl[p.mark];
+        Vec3 rim = court::basketPos(b.shotHoop);
+        Vec2 r(rim.x, rim.z);
+        if ((man.pos - p.pos).len() < 1.3f && (p.pos - r).len() < (man.pos - r).len() && (p.pos - r).len() < 6.0f) {
+            p.boxOut = 1.0f;
+            if (p.an.clip != CLIP_BOX_OUT) {
+                p.facing = facingOf(man.pos - p.pos) + PI;
+                p.an.play(CLIP_BOX_OUT, 0.12f);
+            }
+        }
+    }
     if (in.movePressed) {
         if (defense) switchDefender(m);
         else if (b.holder >= 0 && b.holder != m.human) { m.human = b.holder; }

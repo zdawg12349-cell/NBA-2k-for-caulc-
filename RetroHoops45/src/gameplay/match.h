@@ -12,7 +12,7 @@
 
 namespace game {
 
-enum Mode { MODE_QUICK = 0, MODE_FRANCHISE, MODE_PRACTICE, MODE_DEMO };
+enum Mode { MODE_QUICK = 0, MODE_FRANCHISE, MODE_DEMO };
 enum Difficulty { DIFF_EASY = 0, DIFF_NORMAL, DIFF_HARD };
 
 constexpr int MAX_ROSTER = 10;
@@ -314,8 +314,6 @@ struct Match {
     bool paused = false;
     bool finished = false;
     int winner = -1;
-    // practice
-    bool practice = false;
     uint32_t frame = 0;
     // substitutions requested (applied at the next dead ball): {out, in}
     int8_t subQ[2][5][2];
