@@ -147,8 +147,14 @@ void onBasket(Match& m, int hoop) {
     }
     // reactions (never a "miss" reaction for a make)
     if ((three || dunk) && !sp.hasBall) sp.contactThisAction = sp.contactThisAction;  // celebration starts on landing
-    m.afterScore = true;
     b.reboundable = false;
+    if (b.tryCounts && m.phase == PH_WHISTLE) {
+        // the foul away from the ball keeps its own restart (inbound / free throws)
+        b.tryCounts = false;
+        b.mode = BM_DEAD;
+        return;
+    }
+    m.afterScore = true;
     if (b.shotFouled && b.shooter == scorer) {
         // and-one
         b.shotFouled = false;
@@ -196,6 +202,21 @@ void callFoul(Match& m, int fouler, int fouled, int kind, float severity) {
     Vec2 spot = v.pos;
     Ball& b = m.ball;
     bool shotLive = kind == FK_SHOOTING && (b.mode == BM_SHOT || (v.hasBall && inShootingMotion(m, v)));
+    // a foul away from the ball while a try is in the air
+    bool tryInAir = b.mode == BM_SHOT && b.shooter >= 0 && !b.shotBlocked && kind != FK_SHOOTING;
+    b.tryCounts = false;
+    if (tryInAir) {
+        if (offensive) {
+            // the basket cannot count, and the try is not a field goal attempt
+            GPlayer& s = m.pl[b.shooter];
+            if (s.box.fga) --s.box.fga;
+            if (b.shotPts == 3 && s.box.tpa) --s.box.tpa;
+            b.shooter = -1;
+            b.reboundable = false;
+        } else {
+            b.tryCounts = true;
+        }
+    }
     blowWhistle(m, wh, txt);
     notify(m, N_FOUL, txt);
     int sig = kind == FK_CHARGE ? CLIP_REF_CHARGE : (kind == FK_BLOCKING ? CLIP_REF_BLOCKING : (kind == FK_INTENTIONAL ? CLIP_REF_INTENTIONAL : CLIP_REF_FOUL));
@@ -244,7 +265,7 @@ void callFoul(Match& m, int fouler, int fouled, int kind, float severity) {
 }
 
 void callViolation(Match& m, int wh, int offendingTeam, const Vec2& spot) {
-    if (m.phase != PH_LIVE && !(m.phase == PH_FREETHROW && wh == WH_FT_VIOLATION)) return;
+    if (m.phase != PH_LIVE && m.phase != PH_INBOUND && !(m.phase == PH_FREETHROW && wh == WH_FT_VIOLATION)) return;
     Ball& b = m.ball;
     // turnover credited to the player responsible
     int culprit = b.holder >= 0 ? b.holder : b.lastTouch;
@@ -257,6 +278,7 @@ void callViolation(Match& m, int wh, int offendingTeam, const Vec2& spot) {
     refSignal(m, sig, spot);
     deadBall(m, b.ph.pos);
     b.shotFouled = false;
+    b.tryCounts = false;
     m.restart = RS_INBOUND;
     m.restartTeam = 1 - offendingTeam;
     m.restartSpot = inboundSpotFor(m, spot);
@@ -268,11 +290,9 @@ void callViolation(Match& m, int wh, int offendingTeam, const Vec2& spot) {
     }
 }
 
-int g_dbgOOB[8];
 void checkOutOfBounds(Match& m) {
     if (m.phase != PH_LIVE) return;
     Ball& b = m.ball;
-    ++g_dbgOOB[b.holder >= 0 ? (b.mode == BM_DRIBBLE ? 1 : 0) : 2 + (b.mode == BM_PASS) + 2 * (b.mode == BM_SHOT) + 3 * (b.mode == BM_LOOSE && b.reboundable)];
     int team;
     Vec2 at;
     if (b.holder >= 0) { team = m.pl[b.holder].team; at = m.pl[b.holder].pos; }
@@ -426,9 +446,7 @@ void foulGrabContact(Match& m, GPlayer& p) {
     }
 }
 
-float g_dbgBlk[4];
 void blockOrGoaltend(Match& m, GPlayer& blocker, const Vec3& hand) {
-    g_dbgBlk[0] += 1; { float dd = (hand - m.ball.ph.pos).len(); if (dd < 1.0f) g_dbgBlk[1] += 1; if (dd < 0.5f) g_dbgBlk[2] += 1; }
     if (m.phase != PH_LIVE || blocker.contactThisAction) return;
     Ball& b = m.ball;
     int shooter = b.shooter;
@@ -544,7 +562,9 @@ void updateRules(Match& m) {
         for (int i = 0; i < 5; ++i) {
             GPlayer* p = onCourt(m, m.poss, i);
             if (court::inPaint(p->pos.x, p->pos.z, hoop)) {
-                p->paintT += DT;
+                // a knocked-down player is given time to get up and leave
+                if (p->state == PS_FALL || p->state == PS_GETUP || p->state == PS_STUMBLE) p->paintT = fmin_(p->paintT, 1.0f);
+                else p->paintT += DT;
                 if (p->paintT > 3.0f && p->state != PS_SHOOT && p->state != PS_DRIVE_FINISH && p->state != PS_ALLEYOOP) {
                     callViolation(m, WH_THREE_SECONDS, m.poss, p->pos);
                     return;
@@ -601,6 +621,7 @@ void setupInbound(Match& m, int team, const Vec2& spot, bool baseline) {
     b.lastTeam = (int8_t)team;
     b.reboundable = false;
     b.shotFouled = false;
+    b.tryCounts = false;
     m.inboundT = 0;
     setPhase(m, PH_INBOUND);
     if (m.afterScore && !lastTwoMinutes(m) && m.clock > 0 && !m.practice) m.clockRun = true;
@@ -725,6 +746,7 @@ static void ftGiveBall(Match& m) {
     b.lastTouch = (int8_t)m.ftShooter;
     b.lastTeam = (int8_t)s.team;
     b.shotFouled = false;
+    b.tryCounts = false;
     b.reboundable = false;
     m.phaseT = 0;
     m.ftResolveT = 0;
@@ -960,6 +982,12 @@ void updateWhistle(Match& m) {
         if (shotPending && m.phaseT < 4.0f) return;
         m.restartCount = b.shotPts == 3 ? 3 : 2;
         b.shotFouled = false;
+        b.tryCounts = false;
+    }
+    // a defensive foul away from the ball: let the try come down first
+    if (b.tryCounts) {
+        if (b.mode == BM_SHOT && m.phaseT < 4.0f) return;
+        b.tryCounts = false;
     }
     float hold = m.whistle == WH_NONE ? 1.1f : 1.7f;
     if (m.phaseT < hold) return;

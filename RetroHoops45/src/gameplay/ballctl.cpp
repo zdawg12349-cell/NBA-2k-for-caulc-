@@ -563,7 +563,7 @@ void updateBall(Match& m) {
         }
     }
     if (res.scoredHoop >= 0) {
-        if (live || m.phase == PH_FREETHROW || (m.phase == PH_WHISTLE && b.shotFouled)) onBasket(m, res.scoredHoop);
+        if (live || m.phase == PH_FREETHROW || (m.phase == PH_WHISTLE && (b.shotFouled || b.tryCounts))) onBasket(m, res.scoredHoop);
         b.tracker.reset();
         return;
     }

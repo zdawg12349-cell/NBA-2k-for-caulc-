@@ -4,6 +4,7 @@
 #include "../src/teams/roster.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 using namespace game;
 
@@ -57,6 +58,7 @@ static SimResult simulate(int home, int away, float quarterSec, uint32_t seed, i
     int lastPhase = m.phase;
     int lastScore = 0;
     float stall = 0;
+    int wcounts[20][8] = {};
     for (int t = 0; t < MAX_TICKS && !m.finished; ++t) {
         tick(m);
         int sc = m.score[0] + m.score[1];
@@ -70,17 +72,14 @@ static SimResult simulate(int home, int away, float quarterSec, uint32_t seed, i
             dumpState(m);
             break;
         }
-        if (verbose && m.phase == PH_WHISTLE && m.phaseT == 0 && m.whistle != WH_NONE) {
-            static int counts[20][8];
-            static int total = 0;
-            ++counts[m.whistle][m.whistle == WH_FOUL || m.whistle == WH_OFFENSIVE_FOUL || m.whistle == WH_SHOOTING_FOUL ? m.foulKind : 0];
-            if (++total % 40 == 0) {
-                printf("    whistles:");
-                for (int w = 1; w < 17; ++w) for (int k = 0; k < 8; ++k) if (counts[w][k]) printf(" %s/%d=%d", whistleName(w), k, counts[w][k]);
-                printf("\n");
-            }
-        }
+        if (verbose && m.phase == PH_WHISTLE && m.phaseT == 0 && m.whistle != WH_NONE)
+            ++wcounts[m.whistle][m.whistle == WH_FOUL || m.whistle == WH_OFFENSIVE_FOUL || m.whistle == WH_SHOOTING_FOUL ? m.foulKind : 0];
         if (verbose && (t % (60 * 30)) == 0) printf("    [%5.0fs] q%d %5.1f  %3d-%3d  %s\n", t * DT, m.quarter, m.clock, m.score[0], m.score[1], phaseName(m.phase));
+    }
+    if (verbose) {
+        printf("    whistles:");
+        for (int w = 1; w < 17; ++w) for (int k = 0; k < 8; ++k) if (wcounts[w][k]) printf(" %s/%d=%d", whistleName(w), k, wcounts[w][k]);
+        printf("\n");
     }
     r.finished = m.finished;
     r.quarters = m.quarter;
@@ -96,11 +95,7 @@ static SimResult simulate(int home, int away, float quarterSec, uint32_t seed, i
     return r;
 }
 
-namespace game { extern float g_dbgBlk[4]; extern int g_dbgOOB[8]; extern int g_dbgShot[NUM_SHOT_TYPES][3]; }
 static void printResult(const SimResult& r) {
-    printf("    block ticks %.0f near1m %.0f near0.5 %.0f scheduled %.0f\n", g_dbgBlk[0], g_dbgBlk[1], g_dbgBlk[2], g_dbgBlk[3]);
-    for (int t = 0; t < NUM_SHOT_TYPES; ++t) if (g_dbgShot[t][0]) printf("    %-14s %3d att %3d made %3d green\n", shotTypeName(t), g_dbgShot[t][0], g_dbgShot[t][1], g_dbgShot[t][2]);
-    printf("    OOB holder %d dribble %d loose %d pass %d shot %d reb %d\n", g_dbgOOB[0], g_dbgOOB[1], g_dbgOOB[2], g_dbgOOB[3], g_dbgOOB[4], g_dbgOOB[5]);
     for (int t = 0; t < 2; ++t)
         printf("    team %d: %3d pts  FG %d/%d  3P %d/%d  FT %d/%d  REB %d AST %d STL %d BLK %d TOV %d PF %d\n", t, r.score[t],
                r.fgm[t], r.fga[t], r.tpm[t], r.tpa[t], r.ftm[t], r.fta[t], r.reb[t], r.ast[t], r.stl[t], r.blk[t], r.tov[t], r.pf[t]);
@@ -137,4 +132,67 @@ TEST(match, many_seeds_never_stuck) {
         CHECK(r.finished);
         for (int t = 0; t < 2; ++t) CHECK(r.score[t] == 2 * r.fgm[t] + r.tpm[t] + r.ftm[t]);
     }
+}
+
+static const GPlayer* findLebon(const Match& m) {
+    for (int i = 0; i < MAX_PLAYERS; ++i)
+        if (m.pl[i].active && m.pl[i].info && roster::isLebon(m.pl[i].info)) return &m.pl[i];
+    return 0;
+}
+
+TEST(match, idle_human_never_stuck) {
+    // a human team that never presses a key: inbounds, free throws and the
+    // jump ball must still resolve (5-second calls, auto free throws)
+    ensureLeague();
+    for (int g = 0; g < 2; ++g) {
+        SimResult r = simulate(12 + g, 30 - g, 60, 900 + g, g, false, false);
+        printf("    idle human game %d: %d-%d stall %.1fs\n", g, r.score[0], r.score[1], r.maxStall);
+        CHECK(!r.stuck);
+        CHECK(r.finished);
+    }
+}
+
+TEST(match, lebon_quick_play_never_misses) {
+    ensureLeague();
+    int att = 0, made = 0, fta = 0, ftm = 0;
+    for (int g = 0; g < 6; ++g) {
+        SimResult r = simulate(teams::CAKERS, 8 + g * 7, 3 * 60, 4242 + g, -1, true, false);
+        CHECK(!r.stuck);
+        CHECK(r.finished);
+        const GPlayer* L = findLebon(g_match);
+        CHECK(L != 0);
+        if (!L) return;
+        CHECK(L->team == 0);
+        att += L->box.fga; made += L->box.fgm; fta += L->box.fta; ftm += L->box.ftm;
+    }
+    printf("    LEBON: FG %d/%d  FT %d/%d\n", made, att, ftm, fta);
+    CHECK(att > 5);
+    CHECK(att == made);
+    CHECK(fta == ftm);
+}
+
+TEST(match, lebon_never_in_franchise_or_league) {
+    ensureLeague();
+    for (int i = 0; i < roster::LEAGUE_SIZE; ++i) {
+        CHECK(!roster::isLebon(&g_league[i]));
+        CHECK((g_league[i].flags & roster::PF_LEBON) == 0);
+    }
+    // franchise mode with the cheat flag still on: no LEBON on the Cakers
+    Config cfg;
+    cfg.home = teams::CAKERS; cfg.away = 3;
+    cfg.league = g_league;
+    cfg.allowLebon = true;
+    cfg.mode = MODE_FRANCHISE;
+    cfg.quarterSec = 240;
+    init(g_match, cfg);
+    CHECK(findLebon(g_match) == 0);
+    // quick play, but not the Cakers: no LEBON
+    cfg.mode = MODE_QUICK; cfg.home = 7; cfg.away = 9;
+    init(g_match, cfg);
+    CHECK(findLebon(g_match) == 0);
+    // quick play Cakers as the away team: LEBON is there
+    cfg.home = 9; cfg.away = teams::CAKERS;
+    init(g_match, cfg);
+    const GPlayer* L = findLebon(g_match);
+    CHECK(L != 0 && L->team == 1 && L->onCourt);
 }

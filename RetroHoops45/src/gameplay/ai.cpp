@@ -115,17 +115,26 @@ static float driveValue(Match& m, GPlayer& p) {
     if (d > 9.0f || !laneOpen(m, p)) return 0;
     const uint8_t* a = p.info->attr;
     float fin = canDunk(p) ? fmax_(a[roster::A_LAYUP], a[roster::A_DUNK]) : a[roster::A_LAYUP];
-    float v = (0.45f + fin * 0.0045f) * 2.0f;
+    float v = (0.38f + fin * 0.0038f) * 2.0f;
     v *= 0.85f + a[roster::A_SPEED] * 0.0016f;
     int style = teams::def(p.team == 0 ? m.cfg.home : m.cfg.away).style;
     if (style == STYLE_SLASH || style == STYLE_POWER) v *= 1.08f;
     int protect = 0;
     Vec2 b = basketXZ(m, p.team);
+    Vec2 th = (b - p.pos).norm();
     for (int i = 0; i < 5; ++i) {
         GPlayer* df = onCourt(m, 1 - p.team, i);
+        if (df->beatenT > 0) continue;
+        Vec2 r = df->pos - p.pos;
+        float rl = r.len();
+        if (rl < 2.0f && r.dot(th) > 0.4f * rl) {
+            // a set defender in front: the drive only works with a handle edge
+            float edge = (a[roster::A_HANDLE] + a[roster::A_SPEED] - df->info->attr[roster::A_DEFENSE] - df->info->attr[roster::A_SPEED]) / 80.0f;
+            v *= clampf(0.68f + edge, 0.4f, 1.0f);
+        }
         if ((df->pos - b).len() < 3.2f) ++protect;
     }
-    v *= 1.0f - 0.2f * (float)protect;
+    v *= fmax_(0.3f, 1.0f - 0.2f * (float)protect);
     if (roster::isLebon(p.info)) v = 2.2f;
     return v - d * 0.04f;
 }
@@ -223,7 +232,7 @@ static void ballHandlerAI(Match& m, GPlayer& p) {
     // difficulty: easy AI takes worse shots
     static const float Q[3] = {0.82f, 1.0f, 1.1f};
     float sel = isCpu(m, p) ? Q[m.cfg.difficulty] : 1.0f;
-    if (lebon) { shootV = 2.6f; }
+    if (lebon) { shootV = d < 8.4f ? 2.6f : 0.4f; }
     // late-game clock management: leading team with the shot clock off milks the clock
     bool milk = m.quarter >= 4 && m.clock < 24.0f && !m.shotClockOn && m.score[p.team] > m.score[1 - p.team] && m.clock > 4.0f;
     if (milk) { shootV = 0; driveV = 0; }
@@ -238,20 +247,32 @@ static void ballHandlerAI(Match& m, GPlayer& p) {
     }
     float shootT = (0.86f + early) / sel - hurry;
     if (shootV >= shootT && (driveV <= shootV + 0.15f || d > 7.0f)) { startShot(m, p, false); return; }
-    // lob to a cutter for the alley-oop
-    for (int i = 0; i < 5; ++i) {
-        int id = m.lineup[p.team][i];
-        GPlayer& r = m.pl[id];
-        if (&r == &p || r.aiRole != AR_CUT || r.state != PS_FREE) continue;
-        if ((r.pos - hoop).len() < 7.0f && nearestOpp(m, r) > 1.6f && p.info->attr[roster::A_PASS] > 60 && (rnd(m) % 3) == 0) {
-            if (startAlleyOop(m, p, r)) { startPass(m, p, id, PT_LOB); return; }
+    // lob to a cutter for the alley-oop: only a cutter who has beaten his man,
+    // with no help defender at the rim, and only now and then
+    if (m.time - m.lastOopT > 50.0f && p.info->attr[roster::A_PASS] > 60) {
+        for (int i = 0; i < 5; ++i) {
+            int id = m.lineup[p.team][i];
+            GPlayer& r = m.pl[id];
+            if (&r == &p || r.aiRole != AR_CUT || r.state != PS_FREE) continue;
+            if (r.info->attr[roster::A_DUNK] < 70 && !roster::isLebon(r.info)) continue;
+            float rh = (r.pos - hoop).len();
+            if (rh > 7.0f || nearestOpp(m, r) < 2.2f) continue;
+            bool helped = false;
+            for (int k = 0; k < 5; ++k) {
+                GPlayer* df = onCourt(m, 1 - p.team, k);
+                if ((df->pos - hoop).len() < rh - 0.5f || (df->pos - hoop).len() < 2.0f) helped = true;
+            }
+            if (helped) continue;
+            int style = teams::def(p.team == 0 ? m.cfg.home : m.cfg.away).style;
+            if ((rnd(m) % (style == STYLE_SLASH || style == STYLE_PACE ? 3 : 5)) != 0) continue;
+            if (startAlleyOop(m, p, r)) { m.lastOopT = m.time; startPass(m, p, id, PT_LOB); return; }
         }
     }
     if (bestT >= 0 && passV > fmax_(shootV, driveV) + 0.22f - hurry * 0.2f) {
         startPass(m, p, bestT, choosePassType(m, p, m.pl[bestT]));
         return;
     }
-    if (driveV > 1.1f / sel && driveV >= shootV + 0.1f) {
+    if (driveV > 1.0f / sel && driveV >= shootV + 0.05f) {
         p.aiRole = AR_CUT;      // attack the rim
         if (holding && !p.dribbleUsed) p.wantMove = (hoop - p.pos).norm();
         return;
@@ -291,10 +312,11 @@ static void offBallAI(Match& m, GPlayer& p, int idx) {
     GPlayer* bh = ballHandler(m);
     p.aiCutT -= DT;
     // three-second awareness: step out of the lane the short way
-    if (p.paintT > 1.3f) {
+    if (p.paintT > 1.1f) {
         p.aiRole = AR_NONE;
         float side = p.pos.z >= 0 ? 1.0f : -1.0f;
         walkTo(p, Vec2(p.pos.x, side * (court::LANE_HALF + 1.2f)), 1.0f);
+        p.wantSprint = p.paintT > 2.0f;
         return;
     }
     if (p.aiRole == AR_CRASH) {
@@ -628,7 +650,6 @@ void updateAI(Match& m) {
             // scheduled jumps (block / contest) fire even for a busy defender
             if (p.aiJumpAt > 0 && m.time >= p.aiJumpAt) {
                 p.aiJumpAt = -1;
-                { extern float g_dbgBlk[4]; g_dbgBlk[3] += 1; }
                 if (!isHuman(m, p) && canAct(p)) startBlockToward(m, p, p.aiJumpKind == 1, p.aiSpot);
             }
             if (isHuman(m, p)) continue;

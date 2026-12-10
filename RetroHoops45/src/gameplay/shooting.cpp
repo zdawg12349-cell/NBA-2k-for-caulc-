@@ -97,7 +97,7 @@ float shotMakeChance(Match& m, const GPlayer& p, int type, float q) {
     case SH_TIP: c = 0.35f + s * 0.003f; break;
     default:
         if (three) {
-            c = 0.14f + s * 0.0036f;
+            c = 0.18f + s * 0.0036f;
             if (d > 7.6f) c -= (d - 7.6f) * 0.06f;   // deep threes
         } else {
             c = 0.28f + s * 0.0035f;
@@ -117,7 +117,7 @@ float shotMakeChance(Match& m, const GPlayer& p, int type, float q) {
     }
     if (contestW > 0) c *= 1.0f - contestW * contestFactor(m, p, 0);
     if (p.energy < 70) c *= 0.8f + 0.2f * p.energy / 70.0f;
-    c *= 0.45f + 0.55f * clampf(q, 0, 1);
+    c *= 0.52f + 0.48f * clampf(q, 0, 1);
     if (m.cfg.humanTeam >= 0) {
         bool humanSide = p.team == m.cfg.humanTeam;
         static const float CPU[3] = {0.88f, 1.0f, 1.08f};
@@ -150,14 +150,19 @@ int pickShotType(Match& m, GPlayer& p, bool* drive) {
     *drive = false;
     if (d < 3.4f && (toward > 1.4f || d < 1.7f)) {
         *drive = true;
+        float traffic = contestFactor(m, p, 0);
         if (canDunk(p) && d < 3.0f && (spd > 2.3f || d < 1.5f)) {
             bool want = roster::isLebon(p.info) || p.info->attr[roster::A_DUNK] > 60 || p.wantSprint;
+            // only the best dunkers try to dunk over a rim protector
+            if (!roster::isLebon(p.info) && traffic > 0.7f && p.info->attr[roster::A_DUNK] < 82) want = false;
             if (want) return spd > 2.0f ? SH_DUNK : SH_STANDING_DUNK;
         }
         // reverse layup: arriving from the baseline side past the rim
         float baseline = court::hoopSign(m.attack[p.team]);
         bool behind = (p.pos.x - h.x) * baseline > -0.25f;
         if (behind && fabs_(p.pos.z - h.z) < 2.2f && spd > 1.0f) return SH_REVERSE_LAYUP;
+        // floater over a big standing in the lane
+        if (traffic > 0.6f && d > 2.3f && !roster::isLebon(p.info)) { *drive = false; return SH_CLOSE; }
         return SH_LAYUP;
     }
     if (d < 3.0f) return SH_CLOSE;
@@ -296,9 +301,8 @@ static void slam(Match& m, GPlayer& p, bool oop) {
     int id = (int)(&p - m.pl);
     bool lebon = roster::isLebon(p.info);
     float contest = contestFactor(m, p, 0);
-    float fail = lebon ? 0.0f : clampf((62.0f - p.info->attr[roster::A_DUNK]) * 0.004f + contest * 0.10f - 0.01f + (oop ? 0.04f : 0.0f), 0.0f, 0.25f);
+    float fail = lebon ? 0.0f : clampf((62.0f - p.info->attr[roster::A_DUNK]) * 0.004f + contest * 0.24f - 0.01f + (oop ? 0.05f : 0.0f), 0.0f, 0.38f);
     bool make = lebon || rndf(m) >= fail;
-    { extern int g_dbgShot[NUM_SHOT_TYPES][3]; ++g_dbgShot[SH_DUNK][0]; if (make) ++g_dbgShot[SH_DUNK][1]; }
     b.mode = BM_SHOT;
     b.holder = -1;
     p.hasBall = false;
@@ -306,7 +310,7 @@ static void slam(Match& m, GPlayer& p, bool oop) {
     b.shooter = (int8_t)id;
     b.lastTouch = (int8_t)id;
     b.lastTeam = (int8_t)p.team;
-    if (m.phase == PH_LIVE) b.shotFouled = false;
+    if (m.phase == PH_LIVE) { b.shotFouled = false; b.tryCounts = false; }
     b.shotHoop = (int8_t)hoop;
     b.shotType = oop ? (uint8_t)SH_ALLEYOOP : p.sub;
     b.shotPts = 2;
@@ -340,7 +344,6 @@ static void slam(Match& m, GPlayer& p, bool oop) {
     if (m.replays && make) { m.replayPending = true; m.replaySubject = (int8_t)id; }
 }
 
-int g_dbgShot[NUM_SHOT_TYPES][3];
 void finishShotRelease(Match& m, GPlayer& p, float err) {
     Ball& b = m.ball;
     if (!p.hasBall || b.holder != (int)(&p - m.pl)) { p.released = true; return; }
@@ -359,7 +362,6 @@ void finishShotRelease(Match& m, GPlayer& p, float err) {
     float chance = shotMakeChance(m, p, type, q);
     bool make = green || rndf(m) < chance;
     if (lebon) make = true;
-    ++g_dbgShot[type][0]; if (make) ++g_dbgShot[type][1]; if (green) ++g_dbgShot[type][2];
     // meter feedback
     if (humanMeter) {
         m.meter.active = false;
@@ -377,7 +379,7 @@ void finishShotRelease(Match& m, GPlayer& p, float err) {
     b.shooter = (int8_t)id;
     b.lastTouch = (int8_t)id;
     b.lastTeam = (int8_t)p.team;
-    if (m.phase == PH_LIVE) b.shotFouled = false;
+    if (m.phase == PH_LIVE) { b.shotFouled = false; b.tryCounts = false; }
     b.shotHoop = (int8_t)hoop;
     b.shotType = (uint8_t)type;
     b.shotPts = ft ? 1 : (three ? 3 : 2);

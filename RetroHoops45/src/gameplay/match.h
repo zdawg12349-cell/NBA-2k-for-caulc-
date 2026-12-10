@@ -153,6 +153,7 @@ struct Ball {
     bool shotGreen = false;
     bool shotTouchedRim = false;
     bool shotFouled = false;         // and-one pending
+    bool tryCounts = false;          // a defensive foul away from the ball while a try is in the air: a make still counts
     bool shotBlocked = false;
     bool shotBeforeBuzzer = true;
     int8_t shotAssister = -1;
@@ -343,6 +344,7 @@ struct Match {
     int8_t replaySubject = -1;
     bool replayPending = false;
     float lastShotT = -10;
+    float lastOopT = -100;
     int8_t jumpBallTipTo = -1;
     bool tipJumped[2] = {false, false};
     int8_t passFakeTarget = -1;
