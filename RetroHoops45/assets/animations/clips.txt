@@ -1,0 +1,463 @@
+# RetroHoops45 animation clips (compiled by tools/asset_converter.py)
+#
+#   @clip NAME seconds flags      flags: loop | once, optional upper | arms (bone mask)
+#   k T joint=pitch[,yaw[,roll]] ... root=x,y,z     T = normalised time 0..1
+#   k T mirror=N    key N of this clip mirrored left<->right (cycles)
+#   k T copy=N      repeat key N
+#   e T EVENT       events: release contact bounce plant land hang cross step
+# Angles in degrees. Joints not listed in a key are at the bind pose (0).
+# Conventions (player space +z forward, +x = player's left):
+#   arm/thigh forward = negative pitch, elbow bend negative, knee bend positive,
+#   foot toes-down positive, chest/head lean forward positive,
+#   left arm out = +roll, right arm out = -roll, +yaw turns toward the left.
+# Crouch with feet planted: thigh -a, shin +2a, foot -a, root y = -93*(1-cos a) cm.
+
+# ------------------------------------------------------------ idle / locomotion
+@clip IDLE 2.0 loop
+k 0.0 root=0,-1.4,0 chest=4 head=-2 luarm=-6,0,10 lfarm=-18 ruarm=-6,0,-10 rfarm=-18 lthigh=-10,0,4 lshin=20 lfoot=-10 rthigh=-10,0,-4 rshin=20 rfoot=-10
+k 0.5 root=0,-2.0,0 chest=7 head=1 luarm=-8,0,12 lfarm=-23 ruarm=-8,0,-12 rfarm=-23 lthigh=-12,0,4 lshin=24 lfoot=-12 rthigh=-12,0,-4 rshin=24 rfoot=-12
+k 1.0 copy=0
+
+@clip IDLE_BALL 1.6 loop
+k 0.0 root=0,-8.4,0 chest=18,10 head=-12,-8 ruarm=-26,0,-12 rfarm=-74 rhand=10 luarm=-44,-24,-16 lfarm=-70 lhand=8 lthigh=-28,0,6 lshin=52 lfoot=-24 rthigh=-22,0,-6 rshin=46 rfoot=-24
+k 0.5 root=0,-9.5,0 chest=21,12 head=-14,-8 ruarm=-28,0,-12 rfarm=-76 rhand=10 luarm=-46,-24,-16 lfarm=-72 lhand=8 lthigh=-30,0,6 lshin=56 lfoot=-26 rthigh=-24,0,-6 rshin=50 rfoot=-26
+k 1.0 copy=0
+
+@clip TIRED 1.8 loop
+k 0.0 root=0,-14,-6 chest=50 head=-32 luarm=-52,0,8 lfarm=-12 ruarm=-52,0,-8 rfarm=-12 lthigh=-36,0,6 lshin=46 lfoot=-8 rthigh=-36,0,-6 rshin=46 rfoot=-8
+k 0.5 root=0,-15,-6 chest=57 head=-36 luarm=-56,0,8 lfarm=-10 ruarm=-56,0,-8 rfarm=-10 lthigh=-38,0,6 lshin=48 lfoot=-8 rthigh=-38,0,-6 rshin=48 rfoot=-8
+k 1.0 copy=0
+
+@clip WALK 1.0 loop
+k 0.0 root=0,-1.5,0 chest=4 luarm=14,0,6 lfarm=-14 ruarm=-16,0,-6 rfarm=-26 lthigh=-26 lshin=6 lfoot=-12 rthigh=16 rshin=16 rfoot=14
+k 0.25 root=0,0.6,0 chest=5 luarm=0,0,6 lfarm=-18 ruarm=0,0,-6 rfarm=-18 lthigh=-6 lshin=8 lfoot=-2 rthigh=-24 rshin=56 rfoot=-6
+k 0.5 mirror=0
+k 0.75 mirror=1
+k 1.0 copy=0
+
+@clip RUN 0.62 loop
+k 0.0 root=0,1.5,0 chest=12 head=-6 luarm=42,0,8 lfarm=-86 ruarm=-46,0,-8 rfarm=-96 lthigh=-48 lshin=28 lfoot=-6 rthigh=24 rshin=72 rfoot=24
+k 0.25 root=0,-4,0 chest=14 head=-7 luarm=4,0,8 lfarm=-92 ruarm=-6,0,-8 rfarm=-92 lthigh=-14 lshin=30 lfoot=-14 rthigh=-62 rshin=108 rfoot=16
+k 0.5 mirror=0
+k 0.75 mirror=1
+k 1.0 copy=0
+
+@clip SPRINT 0.5 loop
+k 0.0 root=0,2,0 chest=22 head=-14 luarm=60,0,10 lfarm=-80 ruarm=-70,0,-10 rfarm=-100 lthigh=-64 lshin=34 lfoot=-8 rthigh=30 rshin=86 rfoot=30
+k 0.25 root=0,-5,0 chest=24 head=-15 luarm=6,0,10 lfarm=-92 ruarm=-8,0,-10 rfarm=-92 lthigh=-18 lshin=36 lfoot=-16 rthigh=-82 rshin=124 rfoot=20
+k 0.5 mirror=0
+k 0.75 mirror=1
+k 1.0 copy=0
+
+@clip BACKPEDAL 0.7 loop
+k 0.0 root=0,-6,0 chest=14 head=-10 luarm=-30,0,30 lfarm=-40 ruarm=-30,0,-30 rfarm=-40 lthigh=-6 lshin=40 lfoot=-20 rthigh=-40 rshin=50 rfoot=-10
+k 0.25 root=0,-4,0 chest=14 head=-10 luarm=-30,0,32 lfarm=-40 ruarm=-30,0,-32 rfarm=-40 lthigh=-30 lshin=70 lfoot=-10 rthigh=-20 rshin=40 rfoot=-20
+k 0.5 mirror=0
+k 0.75 mirror=1
+k 1.0 copy=0
+
+# defensive slide toward the player's left (+x); mirrored for the right
+@clip SHUFFLE 0.5 loop
+k 0.0 root=0,-17,0 chest=26 head=-22 luarm=-34,0,62 lfarm=-40 ruarm=-34,0,-62 rfarm=-40 lthigh=-36,0,24 lshin=66 lfoot=-30 rthigh=-36,0,-24 rshin=66 rfoot=-30
+k 0.5 root=0,-14,0 chest=26 head=-22 luarm=-34,0,58 lfarm=-42 ruarm=-34,0,-58 rfarm=-42 lthigh=-34,0,8 lshin=62 lfoot=-28 rthigh=-34,0,-8 rshin=62 rfoot=-28
+k 1.0 copy=0
+
+@clip DEF_STANCE 1.2 loop
+k 0.0 root=0,-17,0 chest=28 head=-24 luarm=-42,0,44 lfarm=-52 ruarm=-62,0,-30 rfarm=-44 lthigh=-38,0,14 lshin=72 lfoot=-32 rthigh=-38,0,-14 rshin=72 rfoot=-32
+k 0.5 root=0,-19,0 chest=30 head=-26 luarm=-44,0,46 lfarm=-54 ruarm=-64,0,-30 rfarm=-46 lthigh=-40,0,14 lshin=76 lfoot=-34 rthigh=-40,0,-14 rshin=76 rfoot=-34
+k 1.0 copy=0
+
+@clip DEF_HANDS_UP 1.0 loop
+k 0.0 root=0,-8,0 chest=12 head=-12 luarm=-164,0,14 lfarm=-12 ruarm=-160,0,-18 rfarm=-16 lthigh=-26,0,10 lshin=50 lfoot=-24 rthigh=-26,0,-10 rshin=50 rfoot=-24
+k 0.5 root=0,-9,0 chest=13 head=-12 luarm=-168,0,16 lfarm=-8 ruarm=-164,0,-20 rfarm=-12 lthigh=-28,0,10 lshin=54 lfoot=-26 rthigh=-28,0,-10 rshin=54 rfoot=-26
+k 1.0 copy=0
+
+@clip SIT 2.0 loop
+k 0.0 root=0,-47,-8 chest=12 head=4 luarm=-34,0,10 lfarm=-44 ruarm=-34,0,-10 rfarm=-44 lthigh=-90,0,6 lshin=88 lfoot=0 rthigh=-90,0,-6 rshin=88 rfoot=0
+k 0.5 root=0,-47,-8 chest=15 head=8 luarm=-36,0,10 lfarm=-48 ruarm=-36,0,-10 rfarm=-48 lthigh=-90,0,6 lshin=88 lfoot=0 rthigh=-90,0,-6 rshin=88 rfoot=0
+k 1.0 copy=0
+
+# ---------------------------------------------------------------- dribbling
+# right-hand dribble; ball in the hand at t=0, floor at t=0.5 (see gameplay)
+@clip DRIBBLE 0.5 loop
+k 0.0 root=0,-8.4,0 chest=20,6 head=-16,-6 ruarm=-26,0,-18 rfarm=-76 rhand=-14 luarm=-52,0,36 lfarm=-62 lthigh=-28,0,8 lshin=54 lfoot=-26 rthigh=-24,0,-8 rshin=48 rfoot=-24
+k 0.3 root=0,-9.5,0 chest=21,6 head=-16,-6 ruarm=-22,0,-18 rfarm=-34 rhand=28 luarm=-52,0,38 lfarm=-62 lthigh=-30,0,8 lshin=58 lfoot=-28 rthigh=-26,0,-8 rshin=52 rfoot=-26
+k 0.7 root=0,-9.0,0 chest=20,6 head=-16,-6 ruarm=-24,0,-18 rfarm=-56 rhand=4 luarm=-52,0,37 lfarm=-62 lthigh=-29,0,8 lshin=56 lfoot=-27 rthigh=-25,0,-8 rshin=50 rfoot=-25
+k 1.0 copy=0
+
+@clip DRIBBLE_RUN 0.62 loop upper
+k 0.0 chest=16,4 head=-10 ruarm=-30,0,-16 rfarm=-74 rhand=-12 luarm=34,0,10 lfarm=-84
+k 0.3 chest=16,4 head=-10 ruarm=-24,0,-16 rfarm=-32 rhand=28 luarm=0,0,10 lfarm=-90
+k 0.5 chest=16,4 head=-10 ruarm=-26,0,-16 rfarm=-50 rhand=6 luarm=-36,0,10 lfarm=-92
+k 0.8 chest=16,4 head=-10 ruarm=-28,0,-16 rfarm=-66 rhand=-6 luarm=0,0,10 lfarm=-90
+k 1.0 copy=0
+
+@clip DRIBBLE_PROTECT 0.5 loop
+k 0.0 root=0,-17,0 chest=28,32 head=-18,-30 ruarm=-14,0,-20 rfarm=-70 rhand=-12 luarm=-74,0,34 lfarm=-84 lthigh=-38,0,16 lshin=72 lfoot=-34 rthigh=-34,0,-12 rshin=66 rfoot=-32
+k 0.3 root=0,-18,0 chest=29,32 head=-18,-30 ruarm=-10,0,-20 rfarm=-30 rhand=28 luarm=-76,0,34 lfarm=-84 lthigh=-40,0,16 lshin=76 lfoot=-36 rthigh=-36,0,-12 rshin=70 rfoot=-34
+k 1.0 copy=0
+
+@clip CROSSOVER 0.45 once
+k 0.0 root=0,-8.4,0 chest=20,6 head=-16,-6 ruarm=-26,0,-18 rfarm=-76 rhand=-14 luarm=-52,0,36 lfarm=-62 lthigh=-28,0,8 lshin=54 lfoot=-26 rthigh=-24,0,-8 rshin=48 rfoot=-24
+k 0.35 root=-6,-14,0 chest=26,-12 head=-18,10 ruarm=-40,0,18 rfarm=-40 rhand=20 luarm=-40,0,30 lfarm=-50 lthigh=-30,0,18 lshin=60 lfoot=-30 rthigh=-36,0,-14 rshin=70 rfoot=-34
+k 0.65 root=4,-13,0 chest=24,-6 head=-18,6 ruarm=-44,0,-10 rfarm=-56 luarm=-30,0,16 lfarm=-50 lhand=20 lthigh=-34,0,12 lshin=66 lfoot=-32 rthigh=-30,0,-16 rshin=62 rfoot=-30
+k 1.0 root=0,-8.4,0 chest=20,-6 head=-16,6 luarm=-26,0,18 lfarm=-76 lhand=-14 ruarm=-52,0,-36 rfarm=-62 rthigh=-28,0,-8 rshin=54 rfoot=-26 lthigh=-24,0,8 lshin=48 lfoot=-24
+e 0.5 bounce
+e 0.85 cross
+
+@clip BETWEEN_LEGS 0.5 once
+k 0.0 root=0,-8.4,0 chest=20,6 head=-16,-6 ruarm=-26,0,-18 rfarm=-76 rhand=-14 luarm=-52,0,36 lfarm=-62 lthigh=-28,0,8 lshin=54 lfoot=-26 rthigh=-24,0,-8 rshin=48 rfoot=-24
+k 0.4 root=0,-20,4 chest=30 head=-20 ruarm=-6,0,6 rfarm=-24 rhand=20 luarm=-30,0,24 lfarm=-40 lthigh=-62,0,10 lshin=70 lfoot=-8 rthigh=18,0,-10 rshin=40 rfoot=-6
+k 0.7 root=0,-18,2 chest=28 head=-20 ruarm=-30,0,-30 rfarm=-50 luarm=-10,0,10 lfarm=-30 lhand=20 lthigh=-56,0,10 lshin=66 lfoot=-10 rthigh=14,0,-10 rshin=40 rfoot=-6
+k 1.0 root=0,-8.4,0 chest=20,-6 head=-16,6 luarm=-26,0,18 lfarm=-76 lhand=-14 ruarm=-52,0,-36 rfarm=-62 rthigh=-28,0,-8 rshin=54 rfoot=-26 lthigh=-24,0,8 lshin=48 lfoot=-24
+e 0.45 bounce
+e 0.85 cross
+
+@clip BEHIND_BACK 0.5 once
+k 0.0 root=0,-8.4,0 chest=20,6 head=-16,-6 ruarm=-26,0,-18 rfarm=-76 rhand=-14 luarm=-52,0,36 lfarm=-62 lthigh=-28,0,8 lshin=54 lfoot=-26 rthigh=-24,0,-8 rshin=48 rfoot=-24
+k 0.4 root=0,-12,0 chest=24,16 head=-18,-14 ruarm=46,0,24 rfarm=-48 rhand=10 luarm=-40,0,40 lfarm=-50 lthigh=-34,0,10 lshin=62 lfoot=-30 rthigh=-26,0,-8 rshin=52 rfoot=-26
+k 0.7 root=2,-11,0 chest=22,-4 head=-18,4 ruarm=20,0,-10 rfarm=-30 luarm=-20,0,18 lfarm=-60 lhand=10 lthigh=-30,0,8 lshin=58 lfoot=-28 rthigh=-28,0,-8 rshin=56 rfoot=-28
+k 1.0 root=0,-8.4,0 chest=20,-6 head=-16,6 luarm=-26,0,18 lfarm=-76 lhand=-14 ruarm=-52,0,-36 rfarm=-62 rthigh=-28,0,-8 rshin=54 rfoot=-26 lthigh=-24,0,8 lshin=48 lfoot=-24
+e 0.5 bounce
+e 0.85 cross
+
+@clip HESITATION 0.55 once
+k 0.0 root=0,-8.4,0 chest=20,6 head=-16,-6 ruarm=-26,0,-18 rfarm=-76 rhand=-14 luarm=-52,0,36 lfarm=-62 lthigh=-28,0,8 lshin=54 lfoot=-26 rthigh=-24,0,-8 rshin=48 rfoot=-24
+k 0.4 root=0,-2,0 chest=4,4 head=-4 ruarm=-30,0,-20 rfarm=-80 rhand=-20 luarm=-30,0,30 lfarm=-40 lthigh=-12,0,8 lshin=24 lfoot=-12 rthigh=-12,0,-8 rshin=24 rfoot=-12
+k 1.0 root=0,-14,0 chest=32,6 head=-20 ruarm=-24,0,-18 rfarm=-60 luarm=-50,0,30 lfarm=-60 lthigh=-50,0,6 lshin=60 lfoot=-14 rthigh=-6,0,-6 rshin=50 rfoot=-30
+
+@clip SPIN 0.6 once
+k 0.0 root=0,-12,0 chest=24 head=-16 ruarm=-26,0,-18 rfarm=-76 rhand=-14 luarm=-52,0,36 lfarm=-62 lthigh=-34,0,10 lshin=62 lfoot=-28 rthigh=-30,0,-10 rshin=58 rfoot=-28
+k 0.4 root=0,-16,0 chest=20,-20 head=-10,-20 ruarm=-14,0,-10 rfarm=-112 rhand=-20 luarm=-30,0,64 lfarm=-80 lthigh=-30,0,20 lshin=70 lfoot=-34 rthigh=-46,0,-6 rshin=80 rfoot=-30
+k 0.75 root=0,-15,0 chest=22,-10 head=-12,-10 ruarm=-14,0,-10 rfarm=-108 rhand=-20 luarm=-30,0,60 lfarm=-80 lthigh=-44,0,8 lshin=78 lfoot=-30 rthigh=-30,0,-20 rshin=68 rfoot=-32
+k 1.0 root=0,-10,0 chest=22 head=-16 luarm=-26,0,18 lfarm=-76 lhand=-14 ruarm=-52,0,-36 rfarm=-62 lthigh=-30,0,10 lshin=58 lfoot=-28 rthigh=-30,0,-10 rshin=58 rfoot=-28
+e 0.5 bounce
+e 0.9 cross
+
+@clip STEPBACK 0.5 once
+k 0.0 root=0,-12,6 chest=26 head=-16 ruarm=-26,0,-18 rfarm=-76 luarm=-52,0,36 lfarm=-62 lthigh=-44 lshin=56 lfoot=-14 rthigh=-10 rshin=40 rfoot=-24
+k 0.45 root=0,-4,-4 chest=8 head=-10 ruarm=-44,0,-12 rfarm=-104 luarm=-46,24,-20 lfarm=-96 lthigh=-30 lshin=60 lfoot=10 rthigh=-20 rshin=50 rfoot=14
+k 1.0 root=0,-12,0 chest=16 head=-12 ruarm=-46,0,-10 rfarm=-108 rhand=-20 luarm=-48,22,-26 lfarm=-100 lthigh=-34,0,8 lshin=66 lfoot=-32 rthigh=-34,0,-8 rshin=66 rfoot=-32
+e 0.85 land
+
+@clip HOLD_BALL 1.0 loop upper
+k 0.0 chest=8 ruarm=-46,0,-8 rfarm=-104 rhand=-16 luarm=-46,0,8 lfarm=-104 lhand=-16
+k 0.5 chest=9 ruarm=-48,0,-8 rfarm=-106 rhand=-16 luarm=-48,0,8 lfarm=-106 lhand=-16
+k 1.0 copy=0
+
+@clip CATCH 0.3 once upper
+k 0.0 chest=6 ruarm=-72,0,-14 rfarm=-36 luarm=-72,0,14 lfarm=-36
+k 0.5 chest=10 ruarm=-64,0,-10 rfarm=-70 luarm=-64,0,10 lfarm=-70
+k 1.0 chest=8 ruarm=-46,0,-8 rfarm=-104 rhand=-16 luarm=-46,0,8 lfarm=-104 lhand=-16
+e 0.35 contact
+
+# ----------------------------------------------------------------- shooting
+@clip JUMPSHOT 1.0 once
+k 0.0 root=0,-22,0 chest=22 head=-20 ruarm=-52,0,-10 rfarm=-104 rhand=-24 luarm=-50,22,-24 lfarm=-98 lthigh=-44,0,6 lshin=88 lfoot=-44 rthigh=-44,0,-6 rshin=88 rfoot=-44
+k 0.25 root=0,-2,0 chest=6 head=-8 ruarm=-118,0,-6 rfarm=-82 rhand=-58 luarm=-112,18,-22 lfarm=-92 lhand=-30 lthigh=-6,0,4 lshin=10 lfoot=36 rthigh=-6,0,-4 rshin=10 rfoot=36
+k 0.42 root=0,0,0 chest=2 head=-10 ruarm=-150,0,-6 rfarm=-26 rhand=30 luarm=-130,10,-12 lfarm=-60 lhand=-10 lthigh=-14,0,6 lshin=26 lfoot=40 rthigh=-14,0,-6 rshin=26 rfoot=40
+k 0.7 root=0,0,0 chest=2 head=-10 ruarm=-158,0,-6 rfarm=-10 rhand=56 luarm=-136,6,-8 lfarm=-30 lthigh=-22,0,6 lshin=40 lfoot=34 rthigh=-22,0,-6 rshin=40 rfoot=34
+k 1.0 root=0,-8,0 chest=10 head=-6 ruarm=-60,0,-10 rfarm=-30 rhand=20 luarm=-30,0,14 lfarm=-30 lthigh=-28,0,6 lshin=52 lfoot=-24 rthigh=-28,0,-6 rshin=52 rfoot=-24
+e 0.42 release
+e 0.86 land
+
+@clip FREE_THROW 1.2 once
+k 0.0 root=0,-2,0 chest=6 head=-10 ruarm=-48,0,-10 rfarm=-100 rhand=-24 luarm=-46,22,-24 lfarm=-96 lthigh=-10,0,6 lshin=20 lfoot=-10 rthigh=-10,0,-6 rshin=20 rfoot=-10
+k 0.3 root=0,-12,0 chest=14 head=-14 ruarm=-60,0,-10 rfarm=-110 rhand=-30 luarm=-58,22,-24 lfarm=-104 lthigh=-32,0,6 lshin=64 lfoot=-32 rthigh=-32,0,-6 rshin=64 rfoot=-32
+k 0.5 root=0,-2,0 chest=4 head=-10 ruarm=-128,0,-6 rfarm=-80 rhand=-56 luarm=-118,16,-20 lfarm=-88 lhand=-30 lthigh=-8,0,6 lshin=14 lfoot=10 rthigh=-8,0,-6 rshin=14 rfoot=10
+k 0.62 root=0,0,0 chest=2 head=-10 ruarm=-150,0,-6 rfarm=-24 rhand=34 luarm=-128,10,-12 lfarm=-56 lthigh=-4,0,6 lshin=6 lfoot=16 rthigh=-4,0,-6 rshin=6 rfoot=16
+k 0.85 root=0,0,0 chest=2 head=-10 ruarm=-156,0,-6 rfarm=-10 rhand=58 luarm=-132,6,-8 lfarm=-30 lthigh=-4,0,6 lshin=6 lfoot=6 rthigh=-4,0,-6 rshin=6 rfoot=6
+k 1.0 root=0,-2,0 chest=4 head=-6 ruarm=-70,0,-10 rfarm=-30 rhand=20 luarm=-30,0,14 lfarm=-30 lthigh=-10,0,6 lshin=20 lfoot=-10 rthigh=-10,0,-6 rshin=20 rfoot=-10
+e 0.6 release
+
+@clip FADEAWAY 1.0 once
+k 0.0 root=0,-20,0 chest=22 head=-20 ruarm=-52,0,-10 rfarm=-104 rhand=-24 luarm=-50,22,-24 lfarm=-98 lthigh=-44,0,6 lshin=84 lfoot=-42 rthigh=-40,0,-6 rshin=80 rfoot=-42
+k 0.25 root=0,-2,-6 chest=-10 head=-14 ruarm=-124,0,-6 rfarm=-80 rhand=-56 luarm=-116,18,-22 lfarm=-90 lhand=-30 lthigh=-4,0,4 lshin=14 lfoot=36 rthigh=-34,0,-8 rshin=30 rfoot=30
+k 0.45 root=0,0,-8 chest=-18 head=-18 ruarm=-156,0,-6 rfarm=-24 rhand=30 luarm=-136,10,-12 lfarm=-60 lthigh=-6,0,6 lshin=16 lfoot=40 rthigh=-44,0,-8 rshin=34 rfoot=36
+k 0.7 root=0,0,-8 chest=-16 head=-16 ruarm=-160,0,-6 rfarm=-10 rhand=56 luarm=-140,6,-8 lfarm=-30 lthigh=-12,0,6 lshin=26 lfoot=36 rthigh=-40,0,-8 rshin=40 rfoot=30
+k 1.0 root=0,-10,-2 chest=4 head=-6 ruarm=-60,0,-10 rfarm=-30 rhand=20 luarm=-30,0,14 lfarm=-30 lthigh=-30,0,6 lshin=56 lfoot=-26 rthigh=-30,0,-6 rshin=56 rfoot=-26
+e 0.45 release
+e 0.86 land
+
+@clip PUMP_FAKE 0.6 once
+k 0.0 root=0,-10,0 chest=16 head=-14 ruarm=-48,0,-10 rfarm=-104 rhand=-20 luarm=-46,22,-24 lfarm=-98 lthigh=-30,0,6 lshin=58 lfoot=-28 rthigh=-30,0,-6 rshin=58 rfoot=-28
+k 0.4 root=0,-4,0 chest=6 head=-12 ruarm=-112,0,-6 rfarm=-86 rhand=-50 luarm=-108,18,-22 lfarm=-92 lthigh=-14,0,6 lshin=26 lfoot=-14 rthigh=-14,0,-6 rshin=26 rfoot=-14
+k 1.0 root=0,-10,0 chest=16 head=-14 ruarm=-48,0,-10 rfarm=-104 rhand=-20 luarm=-46,22,-24 lfarm=-98 lthigh=-30,0,6 lshin=58 lfoot=-28 rthigh=-30,0,-6 rshin=58 rfoot=-28
+
+# right-handed layup off the left foot (mirrored for left hand)
+@clip LAYUP 0.9 once
+k 0.0 root=0,-14,0 chest=20 head=-14 ruarm=-46,0,-20 rfarm=-96 rhand=-20 luarm=-48,26,-26 lfarm=-92 lthigh=-40 lshin=60 lfoot=-20 rthigh=8 rshin=40 rfoot=10
+k 0.3 root=0,-6,4 chest=10 head=-16 ruarm=-120,0,-14 rfarm=-70 rhand=-30 luarm=-100,20,-10 lfarm=-80 lthigh=-12 lshin=20 lfoot=30 rthigh=-90 rshin=96 rfoot=10
+k 0.5 root=0,0,4 chest=4 head=-20 ruarm=-168,0,-8 rfarm=-12 rhand=36 luarm=-70,0,44 lfarm=-60 lthigh=-8 lshin=18 lfoot=36 rthigh=-96 rshin=100 rfoot=14
+k 0.75 root=0,0,0 chest=6 head=-14 ruarm=-150,0,-10 rfarm=-12 rhand=40 luarm=-50,0,40 lfarm=-40 lthigh=-24 lshin=40 lfoot=20 rthigh=-50 rshin=70 rfoot=10
+k 1.0 root=0,-10,0 chest=12 head=-8 ruarm=-40,0,-12 rfarm=-30 luarm=-30,0,20 lfarm=-30 lthigh=-30,0,6 lshin=56 lfoot=-26 rthigh=-30,0,-6 rshin=56 rfoot=-26
+e 0.5 release
+e 0.88 land
+
+@clip REVERSE_LAYUP 1.0 once
+k 0.0 root=0,-14,0 chest=20 head=-14 ruarm=-46,0,-20 rfarm=-96 rhand=-20 luarm=-48,26,-26 lfarm=-92 lthigh=-40 lshin=60 lfoot=-20 rthigh=8 rshin=40 rfoot=10
+k 0.3 root=0,-6,0 chest=4,30 head=-30,40 ruarm=-130,0,-10 rfarm=-80 rhand=-30 luarm=-110,20,-10 lfarm=-80 lthigh=-12 lshin=20 lfoot=30 rthigh=-80 rshin=96 rfoot=10
+k 0.5 root=0,0,-4 chest=-14,40 head=-34,50 ruarm=-176,0,14 rfarm=-36 rhand=-24 luarm=-70,0,50 lfarm=-50 lthigh=-8 lshin=18 lfoot=36 rthigh=-80 rshin=100 rfoot=14
+k 0.75 root=0,0,-2 chest=-6,30 head=-20,30 ruarm=-160,0,10 rfarm=-20 rhand=20 luarm=-50,0,40 lfarm=-40 lthigh=-24 lshin=40 lfoot=20 rthigh=-50 rshin=70 rfoot=10
+k 1.0 root=0,-10,0 chest=12 head=-8 ruarm=-40,0,-12 rfarm=-30 luarm=-30,0,20 lfarm=-30 lthigh=-30,0,6 lshin=56 lfoot=-26 rthigh=-30,0,-6 rshin=56 rfoot=-26
+e 0.5 release
+e 0.88 land
+
+@clip DUNK_1H 1.1 once
+k 0.0 root=0,-16,0 chest=22 head=-14 ruarm=-46,0,-16 rfarm=-96 rhand=-20 luarm=-48,26,-26 lfarm=-92 lthigh=-44 lshin=64 lfoot=-20 rthigh=10 rshin=44 rfoot=10
+k 0.3 root=0,-4,4 chest=4 head=-24 ruarm=-196,0,-6 rfarm=-70 rhand=-30 luarm=-90,0,30 lfarm=-60 lthigh=-14 lshin=24 lfoot=34 rthigh=-92 rshin=100 rfoot=12
+k 0.46 root=0,0,4 chest=24 head=-10 ruarm=-150,0,-6 rfarm=-8 rhand=50 luarm=-60,0,50 lfarm=-40 lthigh=-30 lshin=60 lfoot=30 rthigh=-60 rshin=90 rfoot=20
+k 0.62 root=0,0,0 chest=6 head=-14 ruarm=-172,0,-4 rfarm=-4 rhand=10 luarm=-40,0,40 lfarm=-30 lthigh=-30 lshin=60 lfoot=20 rthigh=-36 rshin=70 rfoot=20
+k 0.82 root=0,0,0 chest=6 head=-10 ruarm=-166,0,-6 rfarm=-6 luarm=-30,0,30 lfarm=-30 lthigh=-10 lshin=20 lfoot=30 rthigh=-14 rshin=30 rfoot=30
+k 1.0 root=0,-12,0 chest=14 head=-6 ruarm=-40,0,-12 rfarm=-30 luarm=-30,0,20 lfarm=-30 lthigh=-34,0,6 lshin=62 lfoot=-28 rthigh=-34,0,-6 rshin=62 rfoot=-28
+e 0.47 release
+e 0.62 hang
+e 0.92 land
+
+@clip DUNK_2H 1.1 once
+k 0.0 root=0,-20,0 chest=24 head=-14 ruarm=-46,0,-10 rfarm=-100 rhand=-20 luarm=-46,0,10 lfarm=-100 lhand=-20 lthigh=-46,0,8 lshin=84 lfoot=-38 rthigh=-46,0,-8 rshin=84 rfoot=-38
+k 0.3 root=0,-2,0 chest=-6 head=-26 ruarm=-200,0,-6 rfarm=-62 rhand=-20 luarm=-200,0,6 lfarm=-62 lhand=-20 lthigh=-30 lshin=60 lfoot=30 rthigh=-30 rshin=60 rfoot=30
+k 0.46 root=0,0,4 chest=26 head=-8 ruarm=-148,0,-8 rfarm=-10 rhand=40 luarm=-148,0,8 lfarm=-10 lhand=40 lthigh=-40 lshin=70 lfoot=30 rthigh=-40 rshin=70 rfoot=30
+k 0.62 root=0,0,0 chest=8 head=-14 ruarm=-174,0,-8 rfarm=-4 luarm=-174,0,8 lfarm=-4 lthigh=-34 lshin=64 lfoot=24 rthigh=-34 rshin=64 rfoot=24
+k 0.82 root=0,0,0 chest=6 head=-10 ruarm=-168,0,-8 rfarm=-6 luarm=-168,0,8 lfarm=-6 lthigh=-12 lshin=24 lfoot=30 rthigh=-12 rshin=24 rfoot=30
+k 1.0 root=0,-14,0 chest=16 head=-6 ruarm=-40,0,-12 rfarm=-30 luarm=-40,0,12 lfarm=-30 lthigh=-36,0,6 lshin=66 lfoot=-30 rthigh=-36,0,-6 rshin=66 rfoot=-30
+e 0.47 release
+e 0.62 hang
+e 0.92 land
+
+@clip DUNK_REVERSE 1.15 once
+k 0.0 root=0,-20,0 chest=24 head=-14 ruarm=-46,0,-10 rfarm=-100 rhand=-20 luarm=-46,0,10 lfarm=-100 lhand=-20 lthigh=-46,0,8 lshin=84 lfoot=-38 rthigh=-46,0,-8 rshin=84 rfoot=-38
+k 0.3 root=0,-2,0 chest=-4 head=-30 ruarm=-150,0,-6 rfarm=-30 luarm=-150,0,6 lfarm=-30 lthigh=-30 lshin=60 lfoot=30 rthigh=-30 rshin=60 rfoot=30
+k 0.48 root=0,0,-6 chest=-26 head=-40 ruarm=-212,0,-8 rfarm=-24 rhand=-30 luarm=-212,0,8 lfarm=-24 lhand=-30 lthigh=-40 lshin=70 lfoot=30 rthigh=-40 rshin=70 rfoot=30
+k 0.64 root=0,0,0 chest=-6 head=-20 ruarm=-186,0,-8 rfarm=-6 luarm=-186,0,8 lfarm=-6 lthigh=-30 lshin=60 lfoot=24 rthigh=-30 rshin=60 rfoot=24
+k 0.84 root=0,0,0 chest=4 head=-10 ruarm=-120,0,-10 rfarm=-10 luarm=-120,0,10 lfarm=-10 lthigh=-12 lshin=24 lfoot=30 rthigh=-12 rshin=24 rfoot=30
+k 1.0 root=0,-14,0 chest=16 head=-6 ruarm=-40,0,-12 rfarm=-30 luarm=-40,0,12 lfarm=-30 lthigh=-36,0,6 lshin=66 lfoot=-30 rthigh=-36,0,-6 rshin=66 rfoot=-30
+e 0.49 release
+e 0.64 hang
+e 0.92 land
+
+@clip DUNK_POWER 0.95 once
+k 0.0 root=0,-32,0 chest=34 head=-20 ruarm=-40,0,-10 rfarm=-100 rhand=-20 luarm=-40,0,10 lfarm=-100 lhand=-20 lthigh=-60,0,10 lshin=116 lfoot=-56 rthigh=-60,0,-10 rshin=116 rfoot=-56
+k 0.3 root=0,-2,0 chest=0 head=-24 ruarm=-190,0,-10 rfarm=-50 luarm=-190,0,10 lfarm=-50 lthigh=-6,0,8 lshin=12 lfoot=40 rthigh=-6,0,-8 rshin=12 rfoot=40
+k 0.45 root=0,0,4 chest=22 head=-6 ruarm=-150,0,-10 rfarm=-8 rhand=40 luarm=-150,0,10 lfarm=-8 lhand=40 lthigh=-30,0,10 lshin=60 lfoot=30 rthigh=-30,0,-10 rshin=60 rfoot=30
+k 0.62 root=0,0,0 chest=8 head=-12 ruarm=-174,0,-10 rfarm=-4 luarm=-174,0,10 lfarm=-4 lthigh=-40,0,14 lshin=70 lfoot=20 rthigh=-40,0,-14 rshin=70 rfoot=20
+k 1.0 root=0,-18,0 chest=20 head=-6 ruarm=-50,0,-30 rfarm=-60 luarm=-50,0,30 lfarm=-60 lthigh=-40,0,10 lshin=76 lfoot=-36 rthigh=-40,0,-10 rshin=76 rfoot=-36
+e 0.46 release
+e 0.62 hang
+e 0.9 land
+
+# ------------------------------------------------------------------ passing
+@clip PASS_CHEST 0.45 once
+k 0.0 root=0,-6,0 chest=10 ruarm=-44,0,-10 rfarm=-108 rhand=-20 luarm=-44,0,10 lfarm=-108 lhand=-20 lthigh=-20,0,6 lshin=40 lfoot=-20 rthigh=-20,0,-6 rshin=40 rfoot=-20
+k 0.4 root=0,-8,4 chest=18 ruarm=-86,0,-8 rfarm=-12 rhand=30 luarm=-86,0,8 lfarm=-12 lhand=30 lthigh=-40,0,6 lshin=40 lfoot=-2 rthigh=10,0,-6 rshin=30 rfoot=-10
+k 1.0 root=0,-5,2 chest=12 ruarm=-50,0,-12 rfarm=-30 luarm=-50,0,12 lfarm=-30 lthigh=-30,0,6 lshin=40 lfoot=-10 rthigh=0,0,-6 rshin=30 rfoot=-16
+e 0.4 release
+
+@clip PASS_BOUNCE 0.45 once
+k 0.0 root=0,-8,0 chest=14 ruarm=-44,0,-10 rfarm=-104 rhand=-20 luarm=-44,0,10 lfarm=-104 lhand=-20 lthigh=-24,0,6 lshin=46 lfoot=-22 rthigh=-24,0,-6 rshin=46 rfoot=-22
+k 0.4 root=0,-12,4 chest=28 ruarm=-56,0,-8 rfarm=-8 rhand=20 luarm=-56,0,8 lfarm=-8 lhand=20 lthigh=-44,0,6 lshin=50 lfoot=-6 rthigh=12,0,-6 rshin=30 rfoot=-10
+k 1.0 root=0,-8,2 chest=18 ruarm=-40,0,-12 rfarm=-30 luarm=-40,0,12 lfarm=-30 lthigh=-32,0,6 lshin=46 lfoot=-14 rthigh=0,0,-6 rshin=30 rfoot=-16
+e 0.4 release
+
+@clip PASS_OVERHEAD 0.55 once
+k 0.0 root=0,-4,0 chest=4 ruarm=-172,0,-10 rfarm=-74 rhand=-10 luarm=-172,0,10 lfarm=-74 lhand=-10 lthigh=-14,0,6 lshin=28 lfoot=-14 rthigh=-14,0,-6 rshin=28 rfoot=-14
+k 0.5 root=0,-6,4 chest=18 ruarm=-128,0,-8 rfarm=-10 rhand=30 luarm=-128,0,8 lfarm=-10 lhand=30 lthigh=-36,0,6 lshin=36 lfoot=0 rthigh=10,0,-6 rshin=24 rfoot=-10
+k 1.0 root=0,-4,2 chest=10 ruarm=-70,0,-12 rfarm=-20 luarm=-70,0,12 lfarm=-20 lthigh=-28,0,6 lshin=36 lfoot=-8 rthigh=0,0,-6 rshin=26 rfoot=-14
+e 0.5 release
+
+@clip PASS_QUICK 0.35 once
+k 0.0 root=0,-8,0 chest=16,10 ruarm=-30,0,-20 rfarm=-80 rhand=-20 luarm=-46,0,24 lfarm=-60 lthigh=-26,0,8 lshin=50 lfoot=-24 rthigh=-24,0,-8 rshin=48 rfoot=-24
+k 0.45 root=0,-8,0 chest=18,-12 ruarm=-84,0,-6 rfarm=-6 rhand=30 luarm=-40,0,30 lfarm=-50 lthigh=-28,0,8 lshin=52 lfoot=-24 rthigh=-26,0,-8 rshin=50 rfoot=-24
+k 1.0 root=0,-8,0 chest=16 ruarm=-50,0,-14 rfarm=-30 luarm=-40,0,24 lfarm=-50 lthigh=-26,0,8 lshin=50 lfoot=-24 rthigh=-24,0,-8 rshin=48 rfoot=-24
+e 0.45 release
+
+@clip INBOUND 1.0 loop upper
+k 0.0 chest=4 ruarm=-170,0,-10 rfarm=-70 rhand=-10 luarm=-170,0,10 lfarm=-70 lhand=-10
+k 0.5 chest=6 ruarm=-166,0,-10 rfarm=-72 rhand=-10 luarm=-166,0,10 lfarm=-72 lhand=-10
+k 1.0 copy=0
+
+# ------------------------------------------------------------------ defense
+@clip STEAL_REACH 0.55 once
+k 0.0 root=0,-17,0 chest=28 head=-24 luarm=-42,0,44 lfarm=-52 ruarm=-62,0,-30 rfarm=-44 lthigh=-38,0,14 lshin=72 lfoot=-32 rthigh=-38,0,-14 rshin=72 rfoot=-32
+k 0.4 root=0,-24,10 chest=44,10 head=-34 luarm=-30,0,60 lfarm=-30 ruarm=-78,-10,4 rfarm=-6 rhand=14 lthigh=20,0,10 lshin=40 lfoot=-10 rthigh=-66,0,-8 rshin=76 rfoot=-8
+k 1.0 root=0,-17,0 chest=28 head=-24 luarm=-42,0,44 lfarm=-52 ruarm=-62,0,-30 rfarm=-44 lthigh=-38,0,14 lshin=72 lfoot=-32 rthigh=-38,0,-14 rshin=72 rfoot=-32
+e 0.4 contact
+
+@clip BLOCK_JUMP 1.0 once
+k 0.0 root=0,-20,0 chest=20 head=-24 luarm=-60,0,30 lfarm=-50 ruarm=-60,0,-30 rfarm=-50 lthigh=-44,0,10 lshin=86 lfoot=-42 rthigh=-44,0,-10 rshin=86 rfoot=-42
+k 0.38 root=0,0,0 chest=-4 head=-30 luarm=-178,0,10 lfarm=-6 ruarm=-186,0,-6 rfarm=-4 rhand=20 lthigh=-30,0,8 lshin=56 lfoot=36 rthigh=-30,0,-8 rshin=56 rfoot=36
+k 0.6 root=0,0,0 chest=4 head=-20 luarm=-170,0,14 lfarm=-10 ruarm=-160,0,-10 rfarm=-10 lthigh=-20,0,8 lshin=40 lfoot=30 rthigh=-20,0,-8 rshin=40 rfoot=30
+k 1.0 root=0,-12,0 chest=16 head=-12 luarm=-40,0,30 lfarm=-40 ruarm=-40,0,-30 rfarm=-40 lthigh=-34,0,10 lshin=62 lfoot=-28 rthigh=-34,0,-10 rshin=62 rfoot=-28
+e 0.38 contact
+e 0.88 land
+
+@clip CONTEST 0.85 once
+k 0.0 root=0,-14,0 chest=16 head=-20 luarm=-60,0,40 lfarm=-50 ruarm=-80,0,-30 rfarm=-50 lthigh=-36,0,10 lshin=70 lfoot=-34 rthigh=-36,0,-10 rshin=70 rfoot=-34
+k 0.4 root=0,0,0 chest=0 head=-28 luarm=-90,0,60 lfarm=-40 ruarm=-176,0,-8 rfarm=-6 rhand=20 lthigh=-16,0,8 lshin=30 lfoot=36 rthigh=-16,0,-8 rshin=30 rfoot=36
+k 1.0 root=0,-10,0 chest=14 head=-14 luarm=-40,0,40 lfarm=-40 ruarm=-50,0,-30 rfarm=-40 lthigh=-30,0,10 lshin=56 lfoot=-26 rthigh=-30,0,-10 rshin=56 rfoot=-26
+e 0.4 contact
+e 0.88 land
+
+@clip REBOUND 1.0 once
+k 0.0 root=0,-22,0 chest=22 head=-30 luarm=-80,0,20 lfarm=-60 ruarm=-80,0,-20 rfarm=-60 lthigh=-46,0,14 lshin=90 lfoot=-44 rthigh=-46,0,-14 rshin=90 rfoot=-44
+k 0.4 root=0,0,0 chest=-6 head=-36 luarm=-178,0,6 lfarm=-12 ruarm=-178,0,-6 rfarm=-12 lthigh=-30,0,12 lshin=60 lfoot=36 rthigh=-30,0,-12 rshin=60 rfoot=36
+k 0.7 root=0,0,0 chest=14 head=-10 luarm=-50,0,30 lfarm=-110 ruarm=-50,0,-30 rfarm=-110 lthigh=-36,0,16 lshin=70 lfoot=20 rthigh=-36,0,-16 rshin=70 rfoot=20
+k 1.0 root=0,-16,0 chest=24 head=-10 luarm=-48,0,34 lfarm=-112 ruarm=-48,0,-34 rfarm=-112 lthigh=-40,0,14 lshin=76 lfoot=-36 rthigh=-40,0,-14 rshin=76 rfoot=-36
+e 0.42 contact
+e 0.88 land
+
+@clip BOX_OUT 1.0 loop
+k 0.0 root=0,-18,-8 chest=30 head=-20 luarm=-56,0,72 lfarm=-74 ruarm=-56,0,-72 rfarm=-74 lthigh=-40,0,22 lshin=76 lfoot=-36 rthigh=-40,0,-22 rshin=76 rfoot=-36
+k 0.5 root=0,-19,-10 chest=32 head=-22 luarm=-58,0,74 lfarm=-76 ruarm=-58,0,-74 rfarm=-76 lthigh=-42,0,22 lshin=80 lfoot=-38 rthigh=-42,0,-22 rshin=80 rfoot=-38
+k 1.0 copy=0
+
+@clip JUMPBALL 1.0 once
+k 0.0 root=0,-20,0 chest=20 head=-34 luarm=-30,0,30 lfarm=-30 ruarm=-60,0,-20 rfarm=-40 lthigh=-44,0,10 lshin=86 lfoot=-42 rthigh=-44,0,-10 rshin=86 rfoot=-42
+k 0.45 root=0,0,0 chest=-6 head=-40 luarm=-40,0,40 lfarm=-20 ruarm=-184,0,-4 rfarm=-2 rhand=20 lthigh=-14,0,6 lshin=26 lfoot=40 rthigh=-14,0,-6 rshin=26 rfoot=40
+k 1.0 root=0,-10,0 chest=14 head=-14 luarm=-30,0,30 lfarm=-30 ruarm=-40,0,-20 rfarm=-30 lthigh=-30,0,10 lshin=56 lfoot=-26 rthigh=-30,0,-10 rshin=56 rfoot=-26
+e 0.45 contact
+e 0.88 land
+
+# ------------------------------------------------------------------ contact
+@clip PUSH 0.5 once
+k 0.0 root=0,-10,0 chest=16 luarm=-40,0,20 lfarm=-90 ruarm=-40,0,-20 rfarm=-90 lthigh=-30,0,8 lshin=56 lfoot=-26 rthigh=-30,0,-8 rshin=56 rfoot=-26
+k 0.4 root=0,-12,8 chest=30 luarm=-86,0,10 lfarm=-6 ruarm=-86,0,-10 rfarm=-6 lthigh=-50,0,8 lshin=60 lfoot=-10 rthigh=16,0,-8 rshin=30 rfoot=-10
+k 1.0 root=0,-10,0 chest=16 luarm=-40,0,20 lfarm=-60 ruarm=-40,0,-20 rfarm=-60 lthigh=-30,0,8 lshin=56 lfoot=-26 rthigh=-30,0,-8 rshin=56 rfoot=-26
+e 0.4 contact
+
+@clip FOUL_GRAB 0.7 once
+k 0.0 root=0,-17,0 chest=28 head=-24 luarm=-42,0,44 lfarm=-52 ruarm=-62,0,-30 rfarm=-44 lthigh=-38,0,14 lshin=72 lfoot=-32 rthigh=-38,0,-14 rshin=72 rfoot=-32
+k 0.4 root=0,-16,10 chest=34 head=-20 luarm=-80,-30,10 lfarm=-50 ruarm=-80,30,-10 rfarm=-50 lthigh=-50,0,10 lshin=60 lfoot=-10 rthigh=10,0,-10 rshin=40 rfoot=-10
+k 1.0 root=0,-6,0 chest=10 head=-10 luarm=-20,0,20 lfarm=-30 ruarm=-20,0,-20 rfarm=-30 lthigh=-14,0,6 lshin=28 lfoot=-14 rthigh=-14,0,-6 rshin=28 rfoot=-14
+e 0.4 contact
+
+@clip HIT_REACT 0.4 once upper
+k 0.0 chest=8 head=-4 luarm=-20,0,20 lfarm=-30 ruarm=-20,0,-20 rfarm=-30
+k 0.3 chest=-14 head=22 luarm=-50,0,50 lfarm=-60 ruarm=-50,0,-50 rfarm=-60
+k 1.0 chest=6 head=0 luarm=-20,0,20 lfarm=-30 ruarm=-20,0,-20 rfarm=-30
+
+@clip STUMBLE 0.9 once
+k 0.0 root=0,-6,0 chest=10 luarm=-20,0,20 lfarm=-30 ruarm=-20,0,-20 rfarm=-30 lthigh=-14,0,6 lshin=28 lfoot=-14 rthigh=-14,0,-6 rshin=28 rfoot=-14
+k 0.25 root=4,-12,-6 chest=-16,16 head=24 luarm=-60,0,84 lfarm=-30 ruarm=-110,0,-60 rfarm=-40 lthigh=-50,0,14 lshin=40 lfoot=-10 rthigh=20,0,-14 rshin=60 rfoot=10
+k 0.55 root=-2,-16,6 chest=36,-10 head=-10 luarm=-80,0,50 lfarm=-50 ruarm=-40,0,-70 rfarm=-30 lthigh=10,0,10 lshin=50 lfoot=-10 rthigh=-60,0,-10 rshin=80 rfoot=-20
+k 1.0 root=0,-6,0 chest=12 luarm=-20,0,20 lfarm=-30 ruarm=-20,0,-20 rfarm=-30 lthigh=-14,0,6 lshin=28 lfoot=-14 rthigh=-14,0,-6 rshin=28 rfoot=-14
+e 0.3 step
+e 0.6 step
+
+@clip FALL 1.2 once
+k 0.0 root=0,-6,0 chest=10 luarm=-20,0,20 lfarm=-30 ruarm=-20,0,-20 rfarm=-30 lthigh=-14,0,6 lshin=28 lfoot=-14 rthigh=-14,0,-6 rshin=28 rfoot=-14
+k 0.25 root=0,-20,-14 chest=-26 head=26 luarm=-90,0,70 lfarm=-30 ruarm=-90,0,-70 rfarm=-30 lthigh=-40,0,10 lshin=50 lfoot=-10 rthigh=-30,0,-10 rshin=40 rfoot=-10
+k 0.55 root=0,-78,-28 chest=-34 head=24 luarm=30,0,30 lfarm=-10 ruarm=30,0,-30 rfarm=-10 lthigh=-84,0,12 lshin=24 lfoot=0 rthigh=-80,0,-12 rshin=34 rfoot=0
+k 1.0 root=0,-84,-26 chest=-30 head=14 luarm=36,0,26 lfarm=-6 ruarm=36,0,-26 rfarm=-6 lthigh=-82,0,14 lshin=40 lfoot=-6 rthigh=-74,0,-14 rshin=62 rfoot=-6
+e 0.55 land
+
+@clip GETUP 1.0 once
+k 0.0 root=0,-84,-26 chest=-30 head=14 luarm=36,0,26 lfarm=-6 ruarm=36,0,-26 rfarm=-6 lthigh=-82,0,14 lshin=40 lfoot=-6 rthigh=-74,0,-14 rshin=62 rfoot=-6
+k 0.35 root=0,-62,-8 chest=46 head=-20 luarm=-60,0,20 lfarm=-10 ruarm=-60,0,-20 rfarm=-10 lthigh=-116,0,16 lshin=140 lfoot=-30 rthigh=-110,0,-16 rshin=136 rfoot=-30
+k 0.7 root=0,-24,0 chest=30 head=-10 luarm=-30,0,20 lfarm=-20 ruarm=-30,0,-20 rfarm=-20 lthigh=-50,0,10 lshin=90 lfoot=-40 rthigh=-50,0,-10 rshin=90 rfoot=-40
+k 1.0 root=0,-2,0 chest=6 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20 lthigh=-12,0,4 lshin=24 lfoot=-12 rthigh=-12,0,-4 rshin=24 rfoot=-12
+
+# -------------------------------------------------------------- reactions
+@clip CELEBRATE 1.4 once
+k 0.0 root=0,-4,0 chest=6 luarm=-10,0,14 lfarm=-20 ruarm=-30,0,-20 rfarm=-60 lthigh=-12,0,6 lshin=24 lfoot=-12 rthigh=-12,0,-6 rshin=24 rfoot=-12
+k 0.25 root=0,-8,0 chest=-8 head=-14 luarm=-20,0,30 lfarm=-40 ruarm=-150,0,-24 rfarm=-110 lthigh=-20,0,6 lshin=40 lfoot=-20 rthigh=-20,0,-6 rshin=40 rfoot=-20
+k 0.45 root=0,-14,0 chest=24 head=-6 luarm=-20,0,30 lfarm=-50 ruarm=-60,0,-24 rfarm=-130 lthigh=-34,0,6 lshin=64 lfoot=-30 rthigh=-34,0,-6 rshin=64 rfoot=-30
+k 0.65 root=0,-8,0 chest=-8 head=-14 luarm=-20,0,30 lfarm=-40 ruarm=-150,0,-24 rfarm=-110 lthigh=-20,0,6 lshin=40 lfoot=-20 rthigh=-20,0,-6 rshin=40 rfoot=-20
+k 1.0 root=0,-2,0 chest=4 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20 lthigh=-12,0,4 lshin=24 lfoot=-12 rthigh=-12,0,-4 rshin=24 rfoot=-12
+
+@clip FRUSTRATED 1.4 once
+k 0.0 root=0,-2,0 chest=4 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20 lthigh=-12,0,4 lshin=24 lfoot=-12 rthigh=-12,0,-4 rshin=24 rfoot=-12
+k 0.3 root=0,-2,0 chest=-6 head=-20 luarm=-160,0,44 lfarm=-128 ruarm=-160,0,-44 rfarm=-128 lthigh=-10,0,4 lshin=20 lfoot=-10 rthigh=-10,0,-4 rshin=20 rfoot=-10
+k 0.75 root=0,-2,0 chest=10 head=20 luarm=-156,0,44 lfarm=-130 ruarm=-156,0,-44 rfarm=-130 lthigh=-10,0,4 lshin=20 lfoot=-10 rthigh=-10,0,-4 rshin=20 rfoot=-10
+k 1.0 root=0,-2,0 chest=8 head=6 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20 lthigh=-12,0,4 lshin=24 lfoot=-12 rthigh=-12,0,-4 rshin=24 rfoot=-12
+
+@clip CLAP 0.5 loop upper
+k 0.0 chest=6 luarm=-52,-24,-20 lfarm=-82 ruarm=-52,24,20 rfarm=-82
+k 0.5 chest=6 luarm=-50,-10,4 lfarm=-80 ruarm=-50,10,-4 rfarm=-80
+k 1.0 copy=0
+
+# ------------------------------------------------------------ referee signals
+@clip REF_FOUL 1.6 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.15 root=0,0,0 chest=-4 luarm=-8,0,12 lfarm=-20 ruarm=-178,0,-6 rfarm=-4
+k 0.6 root=0,0,0 chest=-4 luarm=-8,0,12 lfarm=-20 ruarm=-180,0,-6 rfarm=-2
+k 0.8 root=0,-2,0 chest=4 luarm=-8,0,12 lfarm=-20 ruarm=-92,0,-10 rfarm=-4
+k 1.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-84,0,-10 rfarm=-6
+
+@clip REF_VIOLATION 1.6 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.15 chest=4 luarm=-70,0,10 lfarm=-110 ruarm=-80,0,-10 rfarm=-90
+k 0.3 chest=4 luarm=-80,0,10 lfarm=-90 ruarm=-70,0,-10 rfarm=-110
+k 0.45 chest=4 luarm=-70,0,10 lfarm=-110 ruarm=-80,0,-10 rfarm=-90
+k 0.6 chest=4 luarm=-80,0,10 lfarm=-90 ruarm=-70,0,-10 rfarm=-110
+k 0.8 chest=4 luarm=-8,0,12 lfarm=-20 ruarm=-92,0,-10 rfarm=-4
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-84,0,-10 rfarm=-6
+
+@clip REF_THREE 1.6 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.2 luarm=-8,0,12 lfarm=-20 ruarm=-150,0,-46 rfarm=-4
+k 0.55 luarm=-178,0,8 lfarm=-2 ruarm=-178,0,-8 rfarm=-2
+k 0.85 luarm=-178,0,8 lfarm=-2 ruarm=-178,0,-8 rfarm=-2
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_SHOTCLOCK 1.4 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.25 luarm=-8,0,12 lfarm=-20 ruarm=-150,0,-30 rfarm=-124 rhand=-20
+k 0.5 luarm=-8,0,12 lfarm=-20 ruarm=-146,0,-30 rfarm=-114
+k 0.75 luarm=-8,0,12 lfarm=-20 ruarm=-150,0,-30 rfarm=-124 rhand=-20
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_BLOCKING 1.4 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.25 chest=-2 luarm=20,0,44 lfarm=-96 ruarm=20,0,-44 rfarm=-96
+k 0.8 chest=-2 luarm=20,0,44 lfarm=-96 ruarm=20,0,-44 rfarm=-96
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_CHARGE 1.4 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.25 chest=-2 luarm=-8,0,12 lfarm=-20 ruarm=-150,0,-64 rfarm=-142
+k 0.8 chest=-2 luarm=-8,0,12 lfarm=-20 ruarm=-150,0,-64 rfarm=-142
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_POINT 1.2 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.25 chest=2 luarm=-8,0,12 lfarm=-20 ruarm=-90,0,-6 rfarm=-2
+k 0.8 chest=2 luarm=-8,0,12 lfarm=-20 ruarm=-90,0,-6 rfarm=-2
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_TIMEOUT 1.4 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.3 luarm=-120,0,-10 lfarm=-80 ruarm=-110,0,-30 rfarm=-10
+k 0.8 luarm=-120,0,-10 lfarm=-80 ruarm=-110,0,-30 rfarm=-10
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_INTENTIONAL 1.6 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.3 chest=-4 luarm=-168,0,-24 lfarm=-20 ruarm=-168,0,24 rfarm=-20
+k 0.8 chest=-4 luarm=-168,0,-24 lfarm=-20 ruarm=-168,0,24 rfarm=-20
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_GOALTEND 1.6 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.25 luarm=-8,0,12 lfarm=-20 ruarm=-176,10,-10 rfarm=-30
+k 0.5 luarm=-8,0,12 lfarm=-20 ruarm=-176,-10,-4 rfarm=-30
+k 0.75 luarm=-8,0,12 lfarm=-20 ruarm=-176,10,-10 rfarm=-30
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_SCORE 1.0 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.3 luarm=-8,0,12 lfarm=-20 ruarm=-176,0,-8 rfarm=-4
+k 0.7 luarm=-8,0,12 lfarm=-20 ruarm=-70,0,-8 rfarm=-4
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_JUMPBALL 1.2 once
+k 0.0 root=0,-2,0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+k 0.3 luarm=-150,0,20 lfarm=-40 ruarm=-150,0,-20 rfarm=-40
+k 0.8 luarm=-150,0,20 lfarm=-40 ruarm=-150,0,-20 rfarm=-40
+k 1.0 luarm=-8,0,12 lfarm=-20 ruarm=-8,0,-12 rfarm=-20
+
+@clip REF_TOSS 1.0 once
+k 0.0 root=0,-10,0 chest=16 luarm=-30,0,10 lfarm=-60 ruarm=-30,0,-10 rfarm=-80 rhand=-30
+k 0.4 root=0,0,0 chest=-4 head=-30 luarm=-30,0,20 lfarm=-30 ruarm=-176,0,-4 rfarm=-4 rhand=20
+k 1.0 root=0,-6,-10 chest=-2 head=-30 luarm=-8,0,12 lfarm=-20 ruarm=-60,0,-12 rfarm=-20
+e 0.4 release

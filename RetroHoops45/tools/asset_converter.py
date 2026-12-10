@@ -6,6 +6,7 @@ Converts the human-editable assets into C headers compiled into the game:
   assets/fonts/fonts.txt   -> src/generated/font_data.h
   assets/teams/teams.csv   -> src/generated/teams_data.h
   assets/teams/names.txt   -> src/generated/names_data.h
+  assets/animations/clips.txt -> src/generated/anim_data.h
 
 Also offers screenshot helpers:
   asset_converter.py ppm2png in.ppm out.png      (no third-party modules)
@@ -168,6 +169,104 @@ def convert_names():
     open(os.path.join(GEN, 'names_data.h'), 'w').write(''.join(out))
 
 
+JOINTS = ['pelvis', 'chest', 'head', 'luarm', 'lfarm', 'lhand', 'ruarm', 'rfarm', 'rhand',
+          'lthigh', 'lshin', 'lfoot', 'rthigh', 'rshin', 'rfoot']
+MIRROR = [0, 1, 2, 6, 7, 8, 3, 4, 5, 12, 13, 14, 9, 10, 11]
+EVENTS = ['release', 'contact', 'bounce', 'plant', 'land', 'hang', 'cross', 'step']
+
+
+def convert_anims():
+    """Keyframe clips -> int8 tables (angles in 2-degree units, root in cm)."""
+    path = os.path.join(ROOT, 'assets', 'animations', 'clips.txt')
+    clips = []
+    cur = None
+    for ln, raw in enumerate(open(path), 1):
+        line = raw.split('#', 1)[0].strip()
+        if not line:
+            continue
+        tok = line.split()
+        if tok[0] == '@clip':
+            flags = tok[3:]
+            cur = {'name': tok[1], 'dur': float(tok[2]), 'loop': 'loop' in flags,
+                   'mask': 'upper' if 'upper' in flags else ('arms' if 'arms' in flags else 'all'),
+                   'keys': [], 'events': []}
+            clips.append(cur)
+        elif tok[0] == 'k':
+            t = float(tok[1])
+            rot = [[0.0, 0.0, 0.0] for _ in JOINTS]
+            root = [0.0, 0.0, 0.0]
+            for item in tok[2:]:
+                k, v = item.split('=')
+                if k in ('mirror', 'copy'):
+                    src = cur['keys'][int(v)]
+                    if k == 'copy':
+                        rot = [list(r) for r in src['rot']]
+                        root = list(src['root'])
+                    else:
+                        for j in range(len(JOINTS)):
+                            m = src['rot'][MIRROR[j]]
+                            rot[j] = [m[0], -m[1], -m[2]]
+                        root = [-src['root'][0], src['root'][1], src['root'][2]]
+                    continue
+                vals = [float(x) for x in v.split(',')]
+                if k == 'root':
+                    root = (vals + [0, 0, 0])[:3]
+                elif k in JOINTS:
+                    rot[JOINTS.index(k)] = (vals + [0, 0, 0])[:3]
+                else:
+                    raise SystemExit('%s:%d: unknown joint %s' % (path, ln, k))
+            if cur['keys'] and t <= cur['keys'][-1]['t']:
+                raise SystemExit('%s:%d: key times must increase' % (path, ln))
+            cur['keys'].append({'t': t, 'rot': rot, 'root': root})
+        elif tok[0] == 'e':
+            if tok[2] not in EVENTS:
+                raise SystemExit('%s:%d: unknown event %s' % (path, ln, tok[2]))
+            cur['events'].append((float(tok[1]), EVENTS.index(tok[2])))
+        else:
+            raise SystemExit('%s:%d: bad line' % (path, ln))
+    out = [header('anim')]
+    out.append('enum ClipId {\n')
+    for c in clips:
+        out.append('    CLIP_%s,\n' % c['name'])
+    out.append('    NUM_CLIPS\n};\n\n')
+    out.append('enum AnimEvent { %s, NUM_EVENTS };\n\n' % ', '.join('EV_' + e.upper() for e in EVENTS))
+    out.append('enum ClipMask : uint8_t { CM_ALL = 0, CM_UPPER = 1, CM_ARMS = 2 };\n\n')
+    out.append('struct ClipKey { uint8_t t; int8_t root[3]; int8_t rot[%d]; };\n' % (3 * len(JOINTS)))
+    out.append('struct ClipEvent { uint8_t t; uint8_t type; };\n')
+    out.append('struct ClipDef { const char* name; uint16_t durMs; uint8_t loop; uint8_t mask;\n'
+               '                uint16_t firstKey; uint8_t numKeys; uint8_t firstEvent; uint8_t numEvents; };\n\n')
+    keys = []
+    events = []
+    defs = []
+    for c in clips:
+        if len(c['keys']) < 2 or c['keys'][0]['t'] != 0.0 or c['keys'][-1]['t'] != 1.0:
+            raise SystemExit('clip %s needs keys at t=0 and t=1' % c['name'])
+        defs.append((c, len(keys), len(events)))
+        for k in c['keys']:
+            vals = []
+            for r in k['rot']:
+                for a in r:
+                    q = int(round(a / 2.0))
+                    if q < -127 or q > 127:
+                        raise SystemExit('clip %s: angle %s out of range' % (c['name'], a))
+                    vals.append(q)
+            root = [max(-127, min(127, int(round(x)))) for x in k['root']]
+            keys.append('    {%d, {%s}, {%s}},' % (int(round(k['t'] * 255)), ','.join(map(str, root)), ','.join(map(str, vals))))
+        for (t, ty) in c['events']:
+            events.append('    {%d, %d},' % (int(round(t * 255)), ty))
+    out.append('static const ClipKey CLIP_KEYS[%d] = {\n%s\n};\n\n' % (len(keys), '\n'.join(keys)))
+    out.append('static const ClipEvent CLIP_EVENTS[%d] = {\n%s\n};\n\n' % (max(1, len(events)), '\n'.join(events) if events else '    {0, 0},'))
+    out.append('static const ClipDef CLIP_DEFS[NUM_CLIPS] = {\n')
+    for (c, fk, fe) in defs:
+        mask = {'all': 'CM_ALL', 'upper': 'CM_UPPER', 'arms': 'CM_ARMS'}[c['mask']]
+        out.append('    {"%s", %d, %d, %s, %d, %d, %d, %d},\n' % (c['name'], int(round(c['dur'] * 1000)), 1 if c['loop'] else 0,
+                                                       mask, fk, len(c['keys']), fe, len(c['events'])))
+    out.append('};\n')
+    with open(os.path.join(GEN, 'anim_data.h'), 'w') as f:
+        f.write(''.join(out))
+    print('  %d clips, %d keys, %d events (%d bytes of key data)' % (len(clips), len(keys), len(events), len(keys) * (4 + 3 * len(JOINTS))))
+
+
 def ppm2png(src, dst):
     data = open(src, 'rb').read()
     parts = data.split(maxsplit=4)
@@ -191,6 +290,7 @@ def main():
     convert_fonts()
     convert_teams()
     convert_names()
+    convert_anims()
     print('assets converted into', GEN)
 
 

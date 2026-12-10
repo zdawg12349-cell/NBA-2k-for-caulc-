@@ -140,4 +140,4 @@ clean:
 	rm -rf $(BUILD)/nspire-release $(BUILD)/nspire-debug $(BUILD)/host $(BUILD)/desktop
 	rm -f $(DIST)/$(EXE).tns $(DIST)/$(EXE)_debug.tns
 
--include $(REL_OBJ:.o=.d) $(DBG_OBJ:.o=.d) $(HOST_CORE_OBJ:.o=.d)
+-include $(REL_OBJ:.o=.d) $(DBG_OBJ:.o=.d) $(HOST_CORE_OBJ:.o=.d) $(patsubst tests/%.cpp,$(BUILD)/host/tests/%.d,$(TEST_SRC))

@@ -502,23 +502,9 @@ bool build(int homeTeam, int awayTeam, int quality) {
     buildMips();
     if (!s_crowd) s_crowd = (Spectator*)malloc(sizeof(Spectator) * MAX_CROWD);
     if (!s_crowd) return false;
-    // meshes are allocated from the renderer arena once; rebuilding for another
-    // team only changes materials/texture, so geometry is created on first build
-    static bool geometryBuilt = false;
-    static int builtQuality = -1;
-    if (!geometryBuilt || builtQuality != quality) {
-        buildArena(homeTeam);
-        geometryBuilt = true;
-        builtQuality = quality;
-    } else {
-        // re-colour the crowd for the new home team (positions unchanged)
-        s_rng = 999u + (uint32_t)homeTeam;
-        for (int i = 0; i < s_crowdN; ++i) {
-            float r = rndf();
-            int col = r < 0.42f ? (int)(rndf() * 3) : (r < 0.52f ? 3 + (int)(rndf() * 2) : 5 + (int)(rndf() * 11));
-            s_crowd[i].col = (uint8_t)((s_crowd[i].col & 0x30) | col);
-        }
-    }
+    // stand / furniture meshes live in the renderer arena, which the caller
+    // resets before building a new game
+    buildArena(homeTeam);
     s_excite = 0.2f;
     return true;
 }
