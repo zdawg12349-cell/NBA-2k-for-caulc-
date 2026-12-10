@@ -51,7 +51,8 @@ void generateSchedule(State& s) {
                 s.bye[rd + half] = s.bye[rd];
                 continue;
             }
-            bool aHome = (i == 0) ? (rd & 1) == 0 : ((i + rd) & 1) == 0;
+            // Berger tables: the upper-half team hosts in even rounds, so venues alternate
+            bool aHome = (rd & 1) == 0;
             Game& G = s.sched[rd][g];
             G.home = (uint8_t)(aHome ? a : b);
             G.away = (uint8_t)(aHome ? b : a);
@@ -333,7 +334,7 @@ float possession(Rng& r, SimTeam& O, SimTeam& D, bool home, int* score) {
     int pace = O.style == STYLE_PACE ? -2 : (O.style == STYLE_DEFENSE ? 1 : 0);
     int dpace = D.style == STYLE_DEFENSE ? 1 : 0;
     for (int attempt = 0; attempt < 4; ++attempt) {
-        secs += (attempt == 0 ? 9.5f : 5.0f) + (float)(pace + dpace) + r.f() * 5.0f;
+        secs += (attempt == 0 ? 11.0f : 5.0f) + (float)(pace + dpace) + r.f() * 5.0f;
         // turnover
         int handler = O.on[0];
         float ball = (attr(O.pl[handler], roster::A_HANDLE) + attr(O.pl[handler], roster::A_PASS)) * 0.5f;

@@ -17,6 +17,7 @@ using namespace franchise;
 static int s_newTeam = teams::CAKERS;
 static int s_newDiff = 1;
 static bool s_deleteArmed = false;
+static int s_hubSel = 0;            // hub cursor, kept while visiting sub-screens
 
 const char* teamLine(int team, char* buf, int len) {
     snprintf(buf, (size_t)len, "%s (%d-%d)", teams::name(team), g_fr.rec[team].w, g_fr.rec[team].l);
@@ -57,6 +58,7 @@ static void frMenu() {
     case F_CONT:
         if (has) {
             int r = loadState(g_fr);
+            if (r == save::OK) s_hubSel = 0;
             if (r == save::OK) go(g_fr.phase == PH_CHAMPION ? S_FR_CHAMPION : S_FR_HUB);
             else showMessage(save::resultName((save::Result)r), S_FR_MENU);
         }
@@ -81,7 +83,7 @@ static void frNew() {
     if (d && g.sel == 0) s_newTeam = (s_newTeam + TEAMS + d) % TEAMS;
     if (d && g.sel == 1) s_newDiff = (s_newDiff + 3 + d) % 3;
     int t = s_newTeam;
-    ui::panel(40, 30, 240, 92, 0x10A2, ui::teamColor(t, 0));
+    ui::panel(40, 30, 240, 104, 0x10A2, ui::teamColor(t, 0));
     ui::emblem(t, 76, 70, 20);
     font::textShadow(106, 38, teams::city(t), ui::WHITE, 0);
     font::textShadow(106, 48, teams::name(t), ui::YELLOW, 0, 2);
@@ -94,18 +96,19 @@ static void frNew() {
     font::text(106, 80, buf, ui::WHITE);
     for (int i = 0; i < 5; ++i) {
         const roster::Player& p = g_league[roster::index(t, i)];
-        snprintf(buf, sizeof(buf), "%s %s %d", roster::posName(p.pos), p.last, p.ovr);
-        font::text(106 + (i % 2) * 86, 92 + (i / 2) * 9, buf, 0xC618);
+        snprintf(buf, sizeof(buf), "%-2s %-12s %d", roster::posName(p.pos), p.last, p.ovr);
+        font::text(106, 90 + i * 8, buf, 0xC618);
     }
     static const char* const DIFF[3] = {"EASY", "NORMAL", "HARD"};
-    ui::row(50, 134, 220, "TEAM", teams::name(t), g.sel == 0);
-    ui::row(50, 150, 220, "DIFFICULTY", DIFF[s_newDiff], g.sel == 1);
-    ui::row(50, 166, 220, hasSave() ? "START (REPLACES SAVE)" : "START", 0, g.sel == 2);
+    ui::row(50, 144, 220, "TEAM", teams::name(t), g.sel == 0);
+    ui::row(50, 160, 220, "DIFFICULTY", DIFF[s_newDiff], g.sel == 1);
+    ui::row(50, 176, 220, hasSave() ? "START (REPLACES SAVE)" : "START", 0, g.sel == 2);
     ui::footer(GLYPH_LEFT GLYPH_RIGHT ": CHANGE   ENTER: START   ESC: BACK");
     if (ui::back()) { go(S_FR_MENU); return; }
     if (ui::confirm()) {
         if (g.sel != 2) { g.sel = 2; return; }
         create(g_fr, s_newTeam, s_newDiff, (uint32_t)(platform::timeUs() & 0x7FFFFFFF) | 1);
+        s_hubSel = 0;
         if (!saveState(g_fr)) { showMessage("SAVE FAILED - CHECK FREE SPACE", S_FR_HUB); return; }
         go(S_FR_HUB);
     }
@@ -158,6 +161,8 @@ static void simDays(int n) {
 }
 
 static void frHub() {
+    int& sel = s_hubSel;   // survives trips into the sub-screens
+    if (sel < 0 || sel >= 11) sel = 0;
     ui::begin(0);
     int u = g_fr.userTeam;
     ui::background(ui::mix(ui::teamColor(u, 0), 0x0000, 200), 0x0841);
@@ -218,15 +223,19 @@ static void frHub() {
                           "PLAYER STATS", "ROSTER + LINEUP", "PLAYOFF BRACKET", "NEXT SEASON", "SAVE + EXIT"};
     bool en[H_N] = {game, g_fr.phase != PH_CHAMPION, g_fr.phase != PH_CHAMPION, true, true, true, true, true,
                     g_fr.phase != PH_REGULAR, g_fr.phase == PH_CHAMPION, true};
-    g.sel = ui::vertical(g.sel, H_N);
+    // two-column grid: up/down move by row, left/right by column
+    if (ui::up()) sel = sel >= 2 ? sel - 2 : sel + ((H_N - 1 - sel) / 2) * 2;
+    if (ui::down()) sel = sel + 2 < H_N ? sel + 2 : sel % 2;
+    if (ui::left() && (sel & 1)) --sel;
+    if (ui::right() && !(sel & 1) && sel + 1 < H_N) ++sel;
     for (int i = 0; i < H_N; ++i) {
         int col = i % 2, rowi = i / 2;
-        ui::row(8 + col * 156, 90 + rowi * 16, 150, L[i], 0, g.sel == i, en[i]);
+        ui::row(8 + col * 156, 90 + rowi * 16, 150, L[i], 0, sel == i, en[i]);
     }
-    ui::footer(GLYPH_UP GLYPH_DOWN ": MOVE   ENTER: SELECT   ESC: SAVE + EXIT");
+    ui::footer(GLYPH_UP GLYPH_DOWN GLYPH_LEFT GLYPH_RIGHT ": MOVE   ENTER: SELECT   ESC: SAVE + EXIT");
     if (ui::back()) { autosave(); go(S_MAIN); return; }
-    if (!ui::confirm() || !en[g.sel]) return;
-    switch (g.sel) {
+    if (!ui::confirm() || !en[sel]) return;
+    switch (sel) {
     case H_PLAY: startFranchiseGame(); break;
     case H_SIM: simDays(1); if (g_fr.phase == PH_CHAMPION && g.screen == S_FR_HUB) go(S_FR_CHAMPION); break;
     case H_SIM7: simDays(7); if (g_fr.phase == PH_CHAMPION && g.screen == S_FR_HUB) go(S_FR_CHAMPION); break;
@@ -310,7 +319,16 @@ static void frStandings() {
     sortedStandings(g_fr, order);
     const int VIS = 16;
     int top = scrollList(TEAMS, VIS);
-    font::text(8, 29, " #  TEAM          W-L   PCT  HOME  AWAY  STK  DIFF", ui::ORANGE);
+    // fixed columns: team nicknames run up to 12 characters
+    static const int CX_RANK = 20, CX_TEAM = 26, CX_WL = 130, CX_PCT = 166, CX_HOME = 202, CX_AWAY = 238, CX_STK = 250, CX_DIFF = 312;
+    font::textRight(CX_RANK, 29, "#", ui::ORANGE);
+    font::text(CX_TEAM, 29, "TEAM", ui::ORANGE);
+    font::textRight(CX_WL, 29, "W-L", ui::ORANGE);
+    font::textRight(CX_PCT, 29, "PCT", ui::ORANGE);
+    font::textRight(CX_HOME, 29, "HOME", ui::ORANGE);
+    font::textRight(CX_AWAY, 29, "AWAY", ui::ORANGE);
+    font::text(CX_STK, 29, "STK", ui::ORANGE);
+    font::textRight(CX_DIFF, 29, "DIFF", ui::ORANGE);
     char buf[80];
     for (int i = 0; i < VIS && top + i < TEAMS; ++i) {
         int r = top + i;
@@ -323,9 +341,22 @@ static void frStandings() {
         char stk[8];
         if (R.streak) snprintf(stk, sizeof(stk), "%c%d", R.streak > 0 ? 'W' : 'L', R.streak > 0 ? R.streak : -R.streak);
         else snprintf(stk, sizeof(stk), "-");
-        snprintf(buf, sizeof(buf), "%2d  %-11s %2d-%-2d  .%03d %2d-%-2d %2d-%-2d %-4s %+4d", r + 1, teams::name(t), R.w, R.l, pct >= 1000 ? 999 : pct,
-                 R.hw, R.hl, R.aw, R.al, stk, (int)R.pf - (int)R.pa);
-        font::text(8, y, buf, r < PLAYOFF_TEAMS ? ui::WHITE : 0xAD55);
+        uint16_t col = r < PLAYOFF_TEAMS ? ui::WHITE : 0xAD55;
+        snprintf(buf, sizeof(buf), "%d", r + 1);
+        font::textRight(CX_RANK, y, buf, col);
+        font::text(CX_TEAM, y, teams::name(t), col);
+        snprintf(buf, sizeof(buf), "%d-%d", R.w, R.l);
+        font::textRight(CX_WL, y, buf, col);
+        if (pct >= 1000) snprintf(buf, sizeof(buf), "1.000");
+        else snprintf(buf, sizeof(buf), ".%03d", pct);
+        font::textRight(CX_PCT, y, buf, col);
+        snprintf(buf, sizeof(buf), "%d-%d", R.hw, R.hl);
+        font::textRight(CX_HOME, y, buf, col);
+        snprintf(buf, sizeof(buf), "%d-%d", R.aw, R.al);
+        font::textRight(CX_AWAY, y, buf, col);
+        font::text(CX_STK, y, stk, R.streak > 0 ? ui::GREEN : (R.streak < 0 ? ui::RED : col));
+        snprintf(buf, sizeof(buf), "%+d", (int)R.pf - (int)R.pa);
+        font::textRight(CX_DIFF, y, buf, col);
     }
     ui::footer("TOP 16 MAKE THE PLAYOFFS   ESC: BACK");
     if (ui::back() || ui::confirm()) go(S_FR_HUB);
@@ -353,7 +384,10 @@ static void frTeamStats() {
     }
     const int VIS = 16;
     int top = scrollList(TEAMS, VIS);
-    font::text(8, 29, "TEAM          PPG  OPP   FG%  3P%  REB  AST  TOV", ui::ORANGE);
+    static const char* HDR[7] = {"PPG", "OPP", "FG%", "3P%", "REB", "AST", "TOV"};
+    static const int CX[7] = {118, 152, 184, 216, 248, 280, 312};
+    font::text(8, 29, "TEAM", ui::ORANGE);
+    for (int c = 0; c < 7; ++c) font::textRight(CX[c], 29, HDR[c], ui::ORANGE);
     char buf[80];
     for (int i = 0; i < VIS && top + i < TEAMS; ++i) {
         int t = order[top + i];
@@ -362,10 +396,12 @@ static void frTeamStats() {
         float d = gp ? 1.0f / gp : 0;
         int y = 40 + i * 11;
         if (t == g_fr.userTeam) raster::fillRect(4, y - 2, 312, 11, 0x3186);
-        snprintf(buf, sizeof(buf), "%-11s %5.1f %5.1f %4.1f %4.1f %4.1f %4.1f %4.1f", teams::name(t), (double)(R.pf * d), (double)(R.pa * d),
-                 (double)(R.fga ? 100.0f * R.fgm / R.fga : 0), (double)(R.tpa ? 100.0f * R.tpm / R.tpa : 0), (double)(R.reb * d), (double)(R.ast * d),
-                 (double)(R.tov * d));
-        font::text(8, y, buf, ui::WHITE);
+        const float v[7] = {R.pf * d, R.pa * d, R.fga ? 100.0f * R.fgm / R.fga : 0, R.tpa ? 100.0f * R.tpm / R.tpa : 0, R.reb * d, R.ast * d, R.tov * d};
+        font::text(8, y, teams::name(t), ui::WHITE);
+        for (int c = 0; c < 7; ++c) {
+            snprintf(buf, sizeof(buf), "%.1f", (double)v[c]);
+            font::textRight(CX[c], y, buf, ui::WHITE);
+        }
     }
     ui::footer("SORTED BY POINTS PER GAME   ESC: BACK");
     if (ui::back() || ui::confirm()) go(S_FR_HUB);
@@ -440,7 +476,11 @@ static void frRoster() {
     int n = roster::PER_TEAM + 1;           // + AUTO LINEUP
     g.sel = ui::vertical(g.sel, n);
     char buf[64];
-    font::text(8, 29, "   POS NAME        OVR AGE ENERGY", ui::ORANGE);
+    font::text(14, 29, "POS", ui::ORANGE);
+    font::text(36, 29, "NAME", ui::ORANGE);
+    font::textRight(122, 29, "OVR", ui::ORANGE);
+    font::textRight(146, 29, "AGE", ui::ORANGE);
+    font::text(152, 29, "NRG", ui::ORANGE);
     for (int i = 0; i < roster::PER_TEAM; ++i) {
         int slot = g_fr.order[u][i];
         int li = roster::index(u, slot);
@@ -449,10 +489,16 @@ static void frRoster() {
         bool sel = g.sel == i, marked = g.aux == i;
         raster::fillRect(4, y - 2, 176, 13, marked ? 0x6180 : (sel ? 0x4208 : 0x18C3));
         if (sel) raster::rect(4, y - 2, 176, 13, ui::YELLOW);
-        snprintf(buf, sizeof(buf), "%s %-3s %-11s %2d  %2d", i < 5 ? "S" : " ", i < 5 ? roster::posName(i) : roster::posName(p.pos), p.last, p.ovr, p.age);
-        font::text(8, y + 1, buf, i < 5 ? ui::WHITE : 0xC618);
+        uint16_t col = i < 5 ? ui::WHITE : 0xC618;
+        if (i < 5) font::text(7, y + 1, "S", ui::YELLOW);
+        font::text(14, y + 1, i < 5 ? roster::posName(i) : roster::posName(p.pos), col);
+        font::text(36, y + 1, p.last, col);
+        snprintf(buf, sizeof(buf), "%d", p.ovr);
+        font::textRight(122, y + 1, buf, col);
+        snprintf(buf, sizeof(buf), "%d", p.age);
+        font::textRight(146, y + 1, buf, col);
         int e = g_fr.energy[li];
-        ui::bar(150, y + 2, 26, 5, e, 100, e > 70 ? ui::GREEN : (e > 45 ? ui::YELLOW : ui::RED));
+        ui::bar(152, y + 2, 24, 5, e, 100, e > 70 ? ui::GREEN : (e > 45 ? ui::YELLOW : ui::RED));
     }
     raster::hline(4, 180, 40 + 5 * 14, ui::GREY);
     ui::row(4, 40 + 8 * 14 + 8, 176, "AUTO LINEUP", 0, g.sel == roster::PER_TEAM);

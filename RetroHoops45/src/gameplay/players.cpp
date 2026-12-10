@@ -472,6 +472,21 @@ static void updateOne(Match& m, GPlayer& p) {
         Vec2 v = p.vel * 0.0f;
         if (t > 0.25f && t < 0.9f) v = p.actionDir * d.lat + fwd * d.ahead;
         if (p.sub == DM_HESITATION) v = fwd * (t < 0.5f ? 0.6f : 4.8f);
+        if (!isHuman(m, p) && v.len2() > 1.0f) {
+            // the CPU attacks the defender's shoulder, not his chest
+            Vec2 dir = v.norm();
+            float mag = v.len();
+            for (int k = 0; k < 5; ++k) {
+                GPlayer* o = onCourt(m, 1 - p.team, k);
+                Vec2 r = o->pos - p.pos;
+                float dist = r.len();
+                if (dist > 1.6f || dist < 0.01f || r.dot(dir) < 0.55f * dist) continue;
+                Vec2 side(dir.z, -dir.x);
+                float sg = r.dot(side) > 0 ? -1.0f : 1.0f;
+                dir = (dir + side * (sg * (1.7f - dist) * 1.6f)).norm();
+            }
+            v = dir * mag;
+        }
         Vec2 dv = v - p.vel;
         float lim = 22.0f * DT;
         float dl = dv.len();

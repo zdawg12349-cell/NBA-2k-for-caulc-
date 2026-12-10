@@ -228,7 +228,9 @@ static void ballHandlerAI(Match& m, GPlayer& p) {
     float openness = clampf(nd / 2.5f, 0.3f, 1.2f);
     shootV *= openness;
     float early = (sc > 18.0f && d > 3.0f) ? 0.25f : 0.0f;   // don't jack the first look
-    float hurry = sc < 5.0f ? (5.0f - sc) * 0.25f : 0.0f;
+    // urgency ramps up as the shot clock runs: take the decent look at 8 s
+    // rather than the contested heave at the horn
+    float hurry = (sc < 11.0f ? (11.0f - sc) * 0.07f : 0.0f) + (sc < 5.0f ? (5.0f - sc) * 0.2f : 0.0f);
     // difficulty: easy AI takes worse shots
     static const float Q[3] = {0.82f, 1.0f, 1.1f};
     float sel = isCpu(m, p) ? Q[m.cfg.difficulty] : 1.0f;
@@ -268,7 +270,9 @@ static void ballHandlerAI(Match& m, GPlayer& p) {
             if (startAlleyOop(m, p, r)) { m.lastOopT = m.time; startPass(m, p, id, PT_LOB); return; }
         }
     }
-    if (bestT >= 0 && passV > fmax_(shootV, driveV) + 0.22f - hurry * 0.2f) {
+    // the ball stuck in one player's hands: swing it before the clock forces a bad shot
+    float stag = clampf(((float)p.dribbles - 5.0f) * 0.07f, 0.0f, 0.5f) * (nd < 1.3f ? 1.3f : 1.0f);
+    if (bestT >= 0 && passV > fmax_(shootV, driveV) + 0.22f - hurry * 0.2f - stag) {
         startPass(m, p, bestT, choosePassType(m, p, m.pl[bestT]));
         return;
     }
@@ -279,7 +283,7 @@ static void ballHandlerAI(Match& m, GPlayer& p) {
     }
     if (hurry > 1.5f || sc < 1.6f) { startShot(m, p, false); return; }
     // create: dribble move against a tight defender
-    if (b.mode == BM_DRIBBLE && closest && nd < 1.5f && p.info->attr[roster::A_HANDLE] > 55 && (rnd(m) % 4) == 0) {
+    if (b.mode == BM_DRIBBLE && closest && nd < 1.5f && p.info->attr[roster::A_HANDLE] > 45 && (rnd(m) % (p.dribbles > 4 || sc < 10.0f ? 2 : 4)) == 0) {
         int mv;
         uint32_t r = rnd(m) % 10;
         float sh = p.info->attr[roster::A_THREE] > 75 || p.info->attr[roster::A_MID] > 78 ? 1.0f : 0.0f;
@@ -680,6 +684,12 @@ void updateAI(Match& m) {
                         Vec2 side(dir.z, -dir.x);
                         float s = r.dot(side) > 0 ? -1.0f : 1.0f;
                         dir = (dir + side * (s * (1.6f - dist) * 1.4f)).norm();
+                        // a set defender square in the lane: gather instead of
+                        // running him over (a charge costs the possession)
+                        if (dist < 1.25f && ahead > 0.8f && d->speedNow < 1.2f && !isAirborne(*d)) {
+                            mag *= 0.4f + (dist - 0.6f) * 0.5f;
+                            p.wantSprint = false;
+                        }
                     }
                     p.wantMove = dir * mag;
                 }

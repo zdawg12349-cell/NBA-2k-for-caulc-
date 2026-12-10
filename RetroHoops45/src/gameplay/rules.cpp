@@ -332,7 +332,7 @@ void checkContacts(Match& m) {
         bool call = rndf(m) < callP;
         Vec3 hp = hoopPos(m, off.team);
         float defToHoop = (def.pos - Vec2(hp.x, hp.z)).len();
-        bool defSet = def.speedNow < 1.0f && !isAirborne(def) && defToHoop > court::RESTRICTED_R + 0.1f;
+        bool defSet = def.speedNow < 1.0f && !isAirborne(def) && def.beatenT <= 0 && defToHoop > court::RESTRICTED_R + 0.1f;
         Vec2 offDir = off.vel.len2() > 0.1f ? off.vel.norm() : dirOf(off.facing);
         bool defInPath = (def.pos - off.pos).norm().dot(offDir) > 0.5f;
         bool defIntoOff = def.vel.dot((off.pos - def.pos).norm()) > 1.4f;
@@ -350,7 +350,7 @@ void checkContacts(Match& m) {
                 }
                 continue;
             }
-            if (defSet && defInPath && off.speedNow > 2.2f) {
+            if (defSet && defInPath && off.speedNow > 2.5f) {
                 // offensive foul: running over a set defender
                 if (call) callFoul(m, offId, defId, FK_CHARGE, sevV);
                 startFall(m, def, sevV * 1.15f, offDir);
@@ -368,8 +368,9 @@ void checkContacts(Match& m) {
         }
         // off the ball: pushing (rebounds, cuts)
         bool fromBehind = pushDir.dot(dirOf(victim.facing)) > 0.6f;
-        float pushP = clampf((c.closing - 2.6f) / 2.0f, 0.0f, 0.9f);
-        if ((isAirborne(victim) || (fromBehind && victim.state == PS_REBOUND)) && rndf(m) < pushP) {
+        float pushP = clampf((c.closing - 3.3f) / 2.4f, 0.0f, 0.85f);
+        bool drove = hitter.vel.dot(pushDir) > 2.0f;   // the hitter moved into him, not a mutual bump
+        if (drove && (isAirborne(victim) || (fromBehind && victim.state == PS_REBOUND)) && rndf(m) < pushP) {
             int fid = (int)(&hitter - m.pl), vid = (int)(&victim - m.pl);
             callFoul(m, fid, vid, FK_PUSH, sevV);
             startFall(m, victim, sevV, pushDir);

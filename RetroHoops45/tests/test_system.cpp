@@ -96,6 +96,22 @@ TEST(franchise, schedule_is_double_round_robin) {
     franchise::create(g_fs2, 7, 1, 1234);
     CHECK(memcmp(g_fs.sched, g_fs2.sched, sizeof(g_fs.sched)) == 0);
     CHECK(memcmp(g_fs.bye, g_fs2.bye, sizeof(g_fs.bye)) == 0);
+    // venues alternate: nobody plays long home or road stands
+    int worst = 0;
+    for (int t = 0; t < franchise::TEAMS; ++t) {
+        int run = 0, last = -1;
+        for (int rd = 0; rd < franchise::ROUNDS; ++rd)
+            for (int k = 0; k < franchise::GAMES_PER_ROUND; ++k) {
+                const franchise::Game& G = g_fs.sched[rd][k];
+                if (G.home != t && G.away != t) continue;
+                int h = G.home == t;
+                run = h == last ? run + 1 : 1;
+                last = h;
+                if (run > worst) worst = run;
+            }
+    }
+    printf("    longest home/road stand: %d games\n", worst);
+    CHECK(worst <= 3);
     // no LEBON anywhere in the franchise league
     for (int i = 0; i < roster::LEAGUE_SIZE; ++i) CHECK(!roster::isLebon(&g_fs.league[i]));
 }
