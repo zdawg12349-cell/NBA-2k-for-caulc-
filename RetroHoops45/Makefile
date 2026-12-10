@@ -134,7 +134,7 @@ assets:
 zip:
 	@mkdir -p $(DIST)
 	cd .. && rm -f RetroHoops45/$(DIST)/$(EXE)_source.zip && \
-	  zip -qr RetroHoops45/$(DIST)/$(EXE)_source.zip RetroHoops45 -x 'RetroHoops45/build/*' 'RetroHoops45/$(DIST)/*.zip' 'RetroHoops45/$(DIST)/*_debug.tns'
+	  zip -qr RetroHoops45/$(DIST)/$(EXE)_source.zip RetroHoops45 -x 'RetroHoops45/build/*' 'RetroHoops45/$(DIST)/*.zip' 'RetroHoops45/$(DIST)/*_debug.tns' 'RetroHoops45/docs/video/*'
 	@ls -l $(DIST)/$(EXE)_source.zip
 
 clean:

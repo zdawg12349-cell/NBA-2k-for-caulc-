@@ -178,6 +178,7 @@ static int matchShots(const char* prefix, float first, int count, float step, in
         float target = first + step * i;
         while (t < target && !m.finished) { game::tick(m); t += phys::TICK; }
         game::render(m, 1.0f);
+        if (getenv("RH_HUD")) { hud::Options ho; hud::draw(m, ho); }   // scoreboard + notifications (videos)
         char path[256];
         snprintf(path, sizeof(path), "%s_%02d.png", prefix, i);
         hostshot::savePng(path, display::buffer(), 320, 240, 2);
