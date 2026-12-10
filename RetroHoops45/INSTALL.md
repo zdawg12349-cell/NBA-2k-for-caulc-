@@ -3,7 +3,7 @@
 You need:
 - A **TI-Nspire CX II** (non-CAS). The program was written for this model.
 - **Ndless** installed on it. Ndless lets the calculator run native programs; RETRO HOOPS 45 is one.
-- The file **`dist/RetroHoops45.tns`** from this repository (226,614 bytes).
+- The file **`dist/RetroHoops45.tns`** from this repository (231,005 bytes).
 
 > The game has been built but **not yet run on a real calculator**. See [KNOWN_LIMITATIONS.md](KNOWN_LIMITATIONS.md).
 > If something goes wrong on hardware, the in-game FPS counter (Settings) and the debug build (`make debug`) are there to help.

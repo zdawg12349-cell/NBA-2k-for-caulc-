@@ -18,7 +18,7 @@
 **Everything gameplay-related is simulated:**
 - The ball is a rigid sphere under real forces.
 - Baskets are detected geometrically.
-- The net is a cloth.
+- The net is a soft-body cloth, and the rim flexes on its breakaway hinge.
 - Fouls come from body contact.
 
 **One engine for every mode.** Quick Play, Franchise games, sim-to-end and the attract demo all run the same `game::Match`.
@@ -84,7 +84,15 @@ loop:
 
 **Hoops (`entities/hoop.cpp`).**
 - Stanchion, arm, glass backboard with a target square, rim and hooks.
-- The net is drawn from the live Verlet simulation.
+- Each rim and its bracket are a separate mesh, drawn rotated about the breakaway hinge at the board by that hoop's live flex angle.
+- The net is drawn from the live simulation: 156 diamond cords plus the 12 rim loops. Cords on the far side of the net are shaded darker, so its shape reads in 3D. When the net is close to the camera (more than 64 px tall) the cords are 2 px wide.
+
+**Player indicator (`entities/indicator.cpp`).**
+- A ring on the floor around a player's feet, like the indicator in modern basketball games.
+- Gold under whoever has the ball, cyan under the player you control when someone else has it, with a chevron pointing where the player faces.
+- It pulses slightly (size and brightness). It is hidden during replays.
+- It is a flat fixed-point mesh (a crisp emissive ring plus a 50% blended halo). It is drawn as a floor decal with a biased depth test (the same bias as the blob shadows), so it never flickers against the floor and players stand on top of it.
+- The HUD arrow above the controlled player is kept.
 
 **Cameras (`gameplay/scene.cpp`).**
 - **Broadcast** (default): sideline, leads the play toward the attacked basket.
@@ -117,10 +125,17 @@ The rims are tori. Backboards, brackets, arms, stanchions and arena walls are bo
 - A basket counts only when the ball's centre crosses the rim plane **downward, inside the ring**, and then keeps going down into the net.
 - A ball that comes up through the ring from below is flagged and called as a violation.
 
-**Net.**
-- 12 columns × 5 rings = 60 Verlet nodes.
-- Structural, shear and bend constraints, with the top ring attached to the rim hooks.
-- **Two-way coupling:** the ball pushes the net, and the net slows and deflects the ball.
+**Net: a soft body (`gameplay/net.cpp`).**
+- **Mesh.** 12 loops around the rim × 7 knot rings = 84 knots, tied in the diamond pattern of a real net: every knot hangs from the two nearest knots of the ring above, and the bottom loops are cinched by their own cords (156 cords).
+- **Shape.** There is no stored animation and no spring pulling the net back to a pose. The cords are ropes (they pull when stretched and go slack when compressed). At start-up the knots fall under gravity until they settle, and that settled hang (0.45 m deep, tapering from the rim to a 25 cm bottom opening) becomes the rest shape.
+- **Integration.** Position Verlet at 240 Hz (4 sub-steps per tick, the ball's own rate). Each sub-step relaxes the cords 4 times with an exact length projection.
+- **Losses.** Light linear air drag plus quadratic drag (thin cords are light for their area). Rope friction applies only to cords yanked past 1% stretch: a cord snapping back after the ball squeezes through returns only part of that energy. A hanging net never reaches that strain, so its rest state is exact and it can sleep.
+- **Ball contact.** The ball collides with every knot and with the middle of every cord, inside each relaxation pass. So a taut net holds the ball back, and the push it takes is the cords' tension. That momentum is taken off the ball (knot mass 0.4% of the ball, about 0.2 kg for the whole net). In measured swishes from 1.6–7 m, the ball's horizontal speed drops from 2.3–5.1 m/s to 0–1.5 m/s. The bottom of the net pops up 14–20 cm, and the net sways (more than 2 cm) for about 2 s before it sleeps.
+- **Breakaway rim.** The rim is a damped spring (4.5 Hz, damping ratio 0.16) hinged at the board. A dunk dips its front about 7 cm. It snaps back and rings, and the top loops of the net ride on it, so the net whips. Hard rim hits make it ring by a few millimetres. The ball's collision uses the rigid rim; the flex only lasts while the ball is already through or away.
+- **Rim jolt.** A rim hit kicks the knots up and out, fading toward the bottom loops.
+- **Solids.** Knots stay below the ring and in front of the glass and its padding.
+- **Fixed point.** The calculator's ARM9 has no FPU, so the solver works in 32-bit fixed point: Q20 metres relative to the rim centre, 64-bit products, and a table instead of a square root in the cord loop. The cord, integration and solid passes compile to integer-only ARM code with no soft-float calls. Float is used once per tick: the ball's position in, the momentum out, and a float mirror of the knots for rendering and tests. Being integer, the solver is bit-for-bit deterministic, and it behaves identically on the host and the device.
+- **Sleeping.** A settled net with the ball away sleeps and costs nothing. The ball coming within 0.7 m, a rim hit or a dunk wakes it. Replays step the live net with the replayed ball.
 
 **Shot trajectories.**
 1. The make/miss outcome is drawn from the make probability. A green release or a LEBON shot is always a make.
@@ -318,7 +333,7 @@ Every one feeds a gameplay formula: movement, dribble-move outcomes, shot skill 
 
 ## 12. Testing (`tests/`)
 
-The host test suite builds the same core sources with `-DRH_HOST` and drives the real engine. Run it with `make test`. It has 54 tests in 12 suites.
+The host test suite builds the same core sources with `-DRH_HOST` and drives the real engine. Run it with `make test`. It has 59 tests in 12 suites.
 
 | Suite | Tests | What it checks |
 |---|---|---|
@@ -327,7 +342,7 @@ The host test suite builds the same core sources with `-DRH_HOST` and drives the
 | rebound | 3 | a sealed box-out holds its spot against a crashing player; AI defenders box out in real games; a human standing still between his man and the rim seals him, a moving one does not |
 | physics | 6 | bounce height, coming to rest, a solid rim, the backboard, centre drops score and outside drops do not, the ball going up through the ring is flagged |
 | solver | 4 | planned makes always score with live nets, planned misses never do, bank shots use the glass, determinism |
-| net | 4 | the Verlet net settles and sleeps, a swish deforms it and slows the ball, the ball never sticks, dunk and rim reactions differ |
+| net | 9 | the net hangs under gravity in a taper with a rest state that does not drift, settles and sleeps; a swish deforms it and slows the ball; four real jumpers each lose most of their horizontal speed, pop the bottom 6–35 cm without flipping it to the rim, sway for over 0.8 s and sleep; the ball never sticks; a dunk bends the rim, which rings back and settles exactly; knots never enter the glass or rise above the ring; the fixed-point solver is bit-for-bit deterministic; dunk and rim reactions differ |
 | animation | 5 | every clip has a valid duration, events in range and finite poses, moves over its length and loops seamlessly; release, contact and bounce events where actions need them, ordered before landing; event firing, playback rate, cross-fade and per-frame continuity; mirroring symmetry; per-player movement variation |
 | memory | 3 | arena + crowd under 1 MB at every quality; match meshes fit the mesh arena and repeated games do not grow it; static structures and the total stay within budget |
 | match | 5 | full AI games complete without stalls and the points add up; idle-human games never get stuck; **6 full Lebon games with every field goal and free throw made**; Lebon is absent from the league and Franchise |

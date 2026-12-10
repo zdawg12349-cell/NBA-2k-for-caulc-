@@ -31,6 +31,8 @@ enum Mode : uint8_t {
     M_OVERLAY = 4,   // no depth test, no write
     M_SHADOW = 5,    // like DARKEN but each pixel is darkened only once per frame:
                      // scene colours keep blue bit 0 clear, shadowed pixels set it
+    M_DECAL = 6,     // floor decal: biased depth test (no fighting with the floor), no write
+    M_DECAL_GLOW = 7,// floor decal, 50 % blend
 };
 // Every colour written by scene geometry must have bit 0 clear (see M_SHADOW).
 constexpr uint16_t SCENE_MASK = 0xFFFE;
@@ -39,7 +41,8 @@ constexpr uint16_t SCENE_MASK = 0xFFFE;
 constexpr int GUARD = 500; // keeps 28.4 edge math inside int32
 
 void triangle(const SV& a, const SV& b, const SV& c, uint16_t color, int mode);
-void line(const SV& a, const SV& b, uint16_t color);
+// width 2 doubles the line across its minor axis (close-up cords)
+void line(const SV& a, const SV& b, uint16_t color, int width = 1);
 // Depth tested axis aligned rectangle at constant depth (crowd impostors).
 void rectDepth(int x0, int y0, int x1, int y1, uint16_t depth16, uint16_t color);
 

@@ -8,12 +8,14 @@ Everything in it is original: 45 fictional teams, procedural players and arenas,
 
 ![Shot meter](docs/screenshots/05_shot_meter.png) ![Franchise hub](docs/screenshots/15_franchise_hub.png)
 
+Gameplay video (2 min 10 s, CPU vs CPU, broadcast camera with HUD): [docs/video/RetroHoops45_gameplay.mp4](docs/video/RetroHoops45_gameplay.mp4). It was rendered by the host tool from the game code, not captured on a calculator.
+
 ## Status: what is verified and what is not
 
 | Item | Status |
 |---|---|
-| Device build (`make release`) | **Builds**: `dist/RetroHoops45.tns` is 226,614 bytes; the program needs 1,074,360 bytes to load (per genzehn). `make debug` and `make desktop` (SDL2) also build. |
-| Host test suite (`make test`) | **54 tests, 5,999 checks, 0 failures** (Linux x86-64): rules, shooting, rebounding, physics, net, animation, memory, Lebon, franchise, saves. |
+| Device build (`make release`) | **Builds**: `dist/RetroHoops45.tns` is 231,005 bytes; the program needs 1,089,444 bytes to load (per genzehn). `make debug` and `make desktop` (SDL2) also build. |
+| Host test suite (`make test`) | **59 tests, 6,140 checks, 0 failures** (Linux x86-64): rules, shooting, rebounding, physics, net, animation, memory, Lebon, franchise, saves. |
 | Desktop/host benchmark | Measured; see [PERFORMANCE.md](PERFORMANCE.md). |
 | **Frame rate on a real CX II** | **UNTESTED.** No calculator or emulator was available while this was built. Turn on Settings → FPS COUNTER to read the real number on your calculator. |
 | Running on a real CX II | **UNTESTED** for the same reason. It was written against the official Ndless SDK API and has only been built and run on the host. |
@@ -24,6 +26,11 @@ Everything in it is original: 45 fictional teams, procedural players and arenas,
 - Software rasterizer with integer inner loops: perspective, a 16-bit depth buffer, flat-shaded low-poly meshes, a mipmapped court texture, blob shadows and glass backboards.
 - Full 3D arena with stands, courtside furniture, LED boards and an animated crowd (up to 3,600 spectators). Arena plus crowd memory is 0.75 MB.
 
+**Player indicator**
+- A glowing ring on the floor around the ball handler's feet (gold) and around the player you control when someone else has the ball (cyan), with a chevron showing which way the player faces.
+
+![Player ring](docs/screenshots/23_player_ring.png)
+
 **Ball physics**
 - Gravity, quadratic air drag and Magnus lift from spin.
 - Impulse contacts with restitution and spin-coupled friction against the floor, the torus rims, the backboards, the supports and the walls.
@@ -31,7 +38,11 @@ Everything in it is original: 45 fictional teams, procedural players and arenas,
 
 **Net and scoring**
 - A basket counts only when the ball physically passes down through the ring.
-- The net is a 60-node Verlet cloth with two-way coupling to the ball. It is not a canned animation.
+- The net is a real-time soft body, not a canned animation: 84 knots and 156 elastic rope cords in a real net's diamond pattern, hanging under gravity. It catches the ball, pops and sways for about 2 s after a swish, and jumps when the rim is hit. The solver is fixed point (integer-only inner loops for the calculator's FPU-less CPU) and sleeps when the net is still.
+- Breakaway rims: a dunk bends the rim down; it snaps back and rings, and the net whips with it.
+- Close-up clip: [docs/video/RetroHoops45_net_closeup.mp4](docs/video/RetroHoops45_net_closeup.mp4) (swish, rim-in, front-rim miss, slam; real time, then 1/3 speed).
+
+![Net soft body](docs/screenshots/24_net_swish.png)
 
 **Game modes**
 - **Full 5v5**, with 8-player rosters and substitutions (manual or automatic).

@@ -24,6 +24,11 @@ Each item below was checked against the code or a test run. Nothing here is hidd
 - **Quitting a franchise game in progress** leaves it unplayed. The confirmation screen says so. You can play it again or sim it from the hub.
 - **Quick Play games with LEBON are usually blowouts.** He makes every shot he releases, by design.
 - **The camera key cycles broadcast → follow → basket.** The free-throw and replay cameras switch in automatically during free throws and replays.
+- **The net and rim are physically simulated, with simplifications.**
+  - The ball's collisions use the rigid rim. The breakaway flex (up to about 7 cm on a dunk, a few millimetres on a rim hit) is visual and moves the net's top loops, but the ball does not bounce off the bent rim.
+  - Knots collide with the ball, the glass and the plane of the ring, but not with each other, so a violently disturbed net can briefly fold through itself.
+  - Instant replays re-run the net against the replayed ball, but the rim does not flex again in the replay.
+  - The net's cost on the calculator is an estimate from instruction counts (see `PERFORMANCE.md`), not a measurement.
 - **HIGH graphics differs from MED only for the follow and basket cameras:** HIGH adds spectators to the stands behind the broadcast camera, which the broadcast camera never shows.
 
 ## Platform
@@ -35,4 +40,6 @@ Each item below was checked against the code or a test run. Nothing here is hidd
 
 ## Documentation
 
+- The videos in `docs/video/` were rendered by the host tool (`rh45_host match` and `rh45_host netlab`) from the same game code at 640×480, 30 or 60 frames per second. They are not captures of a calculator.
 - The screenshots in `docs/screenshots/` come from the host build running the same game code, scaled 2× to 640×480. They are not photos of a calculator screen.
+- Screenshots 04–07, 21 and 22 were taken before the player rings and the soft-body net were added, so they show no ring and the older net. Screenshots 23 and 24 and both videos show the current game.

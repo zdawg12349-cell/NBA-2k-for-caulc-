@@ -12,10 +12,12 @@ namespace hoop {
 enum { M_PAD, M_STEEL, M_GLASS, M_FRAME, M_RIM, M_DARK, M_PADTOP, M_COUNT };
 static Ramp s_ramps[M_COUNT];
 static const Ramp* s_tab[MAX_MATS];
-static Mesh s_opaque, s_glass;
+static Mesh s_opaque, s_glass, s_rim[2];
 static uint8_t s_netA[net::NODES * 3], s_netB[net::NODES * 3];
+static int16_t s_netDir[net::NODES * 3][2];    // horizontal direction of each cord from the rim axis, Q14
 static int s_netLines = 0;
 static uint16_t s_netColor;
+static uint16_t s_netShade[4];                 // back .. front of the net
 
 void build(int home) {
     teams::RGB p = teams::primary(home);
@@ -28,6 +30,12 @@ void build(int home) {
     s_ramps[M_DARK] = makeRamp(26, 26, 30);
     for (int i = 0; i < MAX_MATS; ++i) s_tab[i] = &s_ramps[i < M_COUNT ? i : M_STEEL];
     s_netColor = (uint16_t)(0xF79E & raster::SCENE_MASK);
+    for (int k = 0; k < 4; ++k) {
+        // cords on the far side of the net read darker, which shows its shape
+        float sh = 0.52f + 0.16f * (float)k;
+        int r = (int)(31.0f * sh), g = (int)(62.0f * sh), b = (int)(30.0f * sh);
+        s_netShade[k] = (uint16_t)(((r << 11) | (g << 5) | b) & raster::SCENE_MASK);
+    }
 
     MeshBuilder* mb = (MeshBuilder*)malloc(sizeof(MeshBuilder));
     if (!mb) return;
@@ -60,12 +68,17 @@ void build(int home) {
         // padding along the bottom edge of the board
         X(BF - 0.035f, BF + BT + 0.035f, &a, &b);
         mb->box(Vec3(a, court::BOARD_BOTTOM - 0.07f, -0.96f), Vec3(b, court::BOARD_BOTTOM + 0.01f, 0.96f), M_PAD);
-        // rim bracket + ring
-        X(court::BASKET_X + court::RIM_RC, BF, &a, &b);
-        mb->box(Vec3(a, court::RIM_H - 0.07f, -0.06f), Vec3(b, court::RIM_H - 0.006f, 0.06f), M_RIM);
-        mb->torus(court::basketPos(h), court::RIM_RC, 0.0165f, 16, 4, M_RIM);
     }
     s_opaque = mb->build();
+    // ---- rims: bracket + ring, separate so they can flex on their breakaway hinge
+    for (int h = 0; h < 2; ++h) {
+        float s = court::hoopSign(h);
+        float a = fmin_(s * (court::BASKET_X + court::RIM_RC), s * BF), b = fmax_(s * (court::BASKET_X + court::RIM_RC), s * BF);
+        mb->begin();
+        mb->box(Vec3(a, court::RIM_H - 0.07f, -0.06f), Vec3(b, court::RIM_H - 0.006f, 0.06f), M_RIM);
+        mb->torus(court::basketPos(h), court::RIM_RC, 0.0165f, 16, 4, M_RIM);
+        s_rim[h] = mb->build();
+    }
     // ---- glass (blended, drawn last)
     mb->begin();
     for (int h = 0; h < 2; ++h) {
@@ -89,11 +102,51 @@ void build(int home) {
     for (int c = 0; c < net::COLS; ++c) {
         s_netA[s_netLines] = (uint8_t)c; s_netB[s_netLines] = (uint8_t)((c + 1) % net::COLS); ++s_netLines;
     }
+    for (int k = 0; k < s_netLines; ++k) {
+        Vec3 m = (tmp.pos[s_netA[k]] + tmp.pos[s_netB[k]]) * 0.5f - tmp.center;
+        float l = fsqrt(m.x * m.x + m.z * m.z);
+        if (l < 1e-4f) l = 1e-4f;
+        s_netDir[k][0] = (int16_t)(m.x / l * 16383.0f);
+        s_netDir[k][1] = (int16_t)(m.z / l * 16383.0f);
+    }
 }
 
 void renderOpaque() { drawMesh(s_opaque, Mat34::identity(), s_tab); }
+
+void renderRim(int h, float flex) {
+    if (flex == 0) { drawMesh(s_rim[h], Mat34::identity(), s_tab); return; }
+    // rotate about the hinge at the board: + flex dips the front of the ring
+    const float s = court::hoopSign(h);
+    const Vec3 hinge(s * court::BOARD_FACE, court::RIM_H, 0);
+    Mat34 w = Mat34::translation(hinge) * Mat34::rotZ(s * flex) * Mat34::translation(hinge * -1.0f);
+    drawMesh(s_rim[h], w, s_tab);
+}
+
+void renderRims(const net::Net* nets) {
+    for (int h = 0; h < 2; ++h) renderRim(h, nets ? net::rimFlex(nets[h]) : 0.0f);
+}
 void renderGlass() { drawMesh(s_glass, Mat34::identity(), s_tab); }
-void renderNet(const net::Net& n) { drawLines(n.pos, net::NODES, s_netA, s_netB, s_netLines, s_netColor); }
+void renderNet(const net::Net& n) {
+    float sx, sy, ppm;
+    uint16_t d;
+    if (!projectPoint(n.center - Vec3(0, net::LENGTH * 0.5f, 0), &sx, &sy, &d, &ppm)) return;
+    if (sx < -160 || sx > 480 || sy < -160 || sy > 400) return;
+    // shade each cord by which side of the net it is on, seen from the camera
+    const Camera& cam = camera();
+    float ex = cam.eye.x - n.center.x, ez = cam.eye.z - n.center.z;
+    float el = fsqrt(ex * ex + ez * ez);
+    if (el < 1e-3f) el = 1e-3f;
+    const int32_t cx = (int32_t)(ex / el * 16383.0f), cz = (int32_t)(ez / el * 16383.0f);
+    uint16_t col[net::NODES * 3];
+    for (int k = 0; k < s_netLines; ++k) {
+        int32_t dot = (s_netDir[k][0] * cx + s_netDir[k][1] * cz) >> 14;   // -16383..16383
+        int lv = ((dot + 16384) * 4) >> 15;
+        col[k] = s_netShade[lv > 3 ? 3 : (lv < 0 ? 0 : lv)];
+    }
+    // up close the cords get two pixels so the motion reads clearly
+    int width = ppm * net::LENGTH > 64.0f ? 2 : 1;
+    drawLines(n.pos, net::NODES, s_netA, s_netB, s_netLines, s_netColor, col, width);
+}
 
 } // namespace hoop
 

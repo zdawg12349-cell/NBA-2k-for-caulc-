@@ -594,7 +594,8 @@ void drawLine3D(const Vec3& a, const Vec3& b, uint16_t color) {
     raster::line(sa, sb, color);
 }
 
-void drawLines(const Vec3* pts, int np, const uint8_t* ia, const uint8_t* ib, int nl, uint16_t color) {
+void drawLines(const Vec3* pts, int np, const uint8_t* ia, const uint8_t* ib, int nl, uint16_t color,
+               const uint16_t* lineColor, int width) {
     if (np > 128) np = 128;
     raster::SV sv[128];
     uint8_t ok[128];
@@ -613,7 +614,7 @@ void drawLines(const Vec3* pts, int np, const uint8_t* ia, const uint8_t* ib, in
     for (int k = 0; k < nl; ++k) {
         int a = ia[k], b = ib[k];
         if (a >= np || b >= np || !ok[a] || !ok[b]) continue;
-        raster::line(sv[a], sv[b], color);
+        raster::line(sv[a], sv[b], lineColor ? lineColor[k] : color, width);
     }
 }
 

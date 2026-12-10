@@ -6,7 +6,8 @@
 namespace hoop {
 
 void build(int homeTeam);
-void renderOpaque();                       // supports, padding, frame, rims
+void renderOpaque();                       // supports, padding, frame
+void renderRims(const net::Net* nets);     // both rims, bent by each net's breakaway flex (nets may be 0)
 void renderGlass();                        // backboards: call after all opaque geometry
 void renderNet(const net::Net& n);         // knot lines + rim hook lines
 

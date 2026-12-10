@@ -37,6 +37,13 @@ static inline void spanDarken(uint16_t* cp, uint16_t* zp, int n, int32_t w, int3
     for (int i = 0; i < n; ++i) { if ((w >> 8) + 48 >= (int32_t)zp[i]) cp[i] = darken(cp[i]); w += dw; }
 }
 
+static inline void spanDecal(uint16_t* cp, uint16_t* zp, int n, int32_t w, int32_t dw, uint16_t col) {
+    for (int i = 0; i < n; ++i) { if ((w >> 8) + 64 >= (int32_t)zp[i]) cp[i] = col; w += dw; }
+}
+static inline void spanDecalGlow(uint16_t* cp, uint16_t* zp, int n, int32_t w, int32_t dw, uint16_t col) {
+    for (int i = 0; i < n; ++i) { if ((w >> 8) + 64 >= (int32_t)zp[i]) cp[i] = blend50(cp[i], col); w += dw; }
+}
+
 static inline void spanShadow(uint16_t* cp, uint16_t* zp, int n, int32_t w, int32_t dw) {
     for (int i = 0; i < n; ++i) {
         uint16_t c = cp[i];
@@ -112,6 +119,8 @@ void triangle(const SV& a0, const SV& b0, const SV& c0, uint16_t color, int mode
                 case M_GLASS: spanGlass(colRow + xs, zRow + xs, n, w, dwdx, color); break;
                 case M_DARKEN: spanDarken(colRow + xs, zRow + xs, n, w, dwdx); break;
                 case M_SHADOW: spanShadow(colRow + xs, zRow + xs, n, w, dwdx); break;
+                case M_DECAL: spanDecal(colRow + xs, zRow + xs, n, w, dwdx, color); break;
+                case M_DECAL_GLOW: spanDecalGlow(colRow + xs, zRow + xs, n, w, dwdx, color); break;
                 default: for (int i = 0; i < n; ++i) colRow[xs + i] = color; break;
                 }
             }
@@ -121,7 +130,7 @@ void triangle(const SV& a0, const SV& b0, const SV& c0, uint16_t color, int mode
     }
 }
 
-void line(const SV& a, const SV& b, uint16_t color) {
+void line(const SV& a, const SV& b, uint16_t color, int width) {
     const int W = g_rt.w, H = g_rt.h;
     int32_t dx = b.x - a.x, dy = b.y - a.y;
     int32_t adx = dx < 0 ? -dx : dx, ady = dy < 0 ? -dy : dy;
@@ -131,12 +140,21 @@ void line(const SV& a, const SV& b, uint16_t color) {
     int32_t x = (a.x << 12) + 0x8000 - (8 << 12), y = (a.y << 12) + 0x8000 - (8 << 12);
     int32_t sx = (dx << 12) / steps, sy = (dy << 12) / steps;
     int32_t w = a.w, sw = (b.w - a.w) / steps;
+    // second pixel for width 2: beside a steep line, below a shallow one
+    const int ox = (width > 1 && ady > adx) ? 1 : 0, oy = (width > 1 && ady <= adx) ? 1 : 0;
     for (int i = 0; i <= steps; ++i) {
         int px = x >> 16, py = y >> 16;
+        int32_t z = w >> 8;
         if ((unsigned)px < (unsigned)W && (unsigned)py < (unsigned)H) {
             int idx = py * W + px;
-            int32_t z = w >> 8;
             if (z + 24 >= (int32_t)g_rt.depth[idx]) { g_rt.color[idx] = color; }
+        }
+        if (ox | oy) {
+            int qx = px + ox, qy = py + oy;
+            if ((unsigned)qx < (unsigned)W && (unsigned)qy < (unsigned)H) {
+                int idx = qy * W + qx;
+                if (z + 24 >= (int32_t)g_rt.depth[idx]) { g_rt.color[idx] = color; }
+            }
         }
         x += sx; y += sy; w += sw;
     }

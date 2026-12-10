@@ -2,6 +2,7 @@
 #include "match_internal.h"
 #include "../entities/stadium.h"
 #include "../entities/hoop.h"
+#include "../entities/indicator.h"
 #include <string.h>
 #include <stdio.h>
 #include <new>
@@ -156,6 +157,7 @@ bool init(Match& m, const Config& cfg) {
     if (!stadium::build(cfg.home, cfg.away, cfg.quality)) return false;
     hoop::build(cfg.home);
     ballmodel::build();
+    indicator::build();
     buildMatchMeshes(m);
     net::init(m.nets[0], court::basketPos(0));
     net::init(m.nets[1], court::basketPos(1));

@@ -114,7 +114,9 @@ void drawSkinned(const SkinMesh& m, const m3d::Mat34* bones, int nbones, const m
 m3d::Mat34 shadowFlatten(float h);
 void drawLine3D(const m3d::Vec3& a, const m3d::Vec3& b, uint16_t color);
 // Many depth-tested lines sharing points (each point projected once), e.g. nets
-void drawLines(const m3d::Vec3* pts, int npts, const uint8_t* ia, const uint8_t* ib, int nlines, uint16_t color);
+// lineColor (optional) gives each line its own colour; width 1 or 2 pixels.
+void drawLines(const m3d::Vec3* pts, int npts, const uint8_t* ia, const uint8_t* ib, int nlines, uint16_t color,
+               const uint16_t* lineColor = 0, int width = 1);
 // Flat polygon on the floor plane (convex, CCW from above), e.g. blob shadow
 void drawFloorPoly(const m3d::Vec3* pts, int n, uint16_t color, int mode);
 // Project for 2D overlays / impostors. depth16 is the depth buffer key.

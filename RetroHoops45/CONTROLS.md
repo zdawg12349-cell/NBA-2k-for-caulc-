@@ -17,6 +17,8 @@ All controls use real TI-Nspire CX II keys. The defaults keep your left hand on 
 | **esc** — PAUSE | Pause menu. `esc` always pauses; remapping PAUSE adds a second pause key | same | Menus: back |
 | **enter** or **touchpad click** | | | Menus: select / confirm |
 
+**Who is who on the court.** A glowing **gold ring** on the floor marks whoever has the ball, with a chevron pointing where that player faces. When someone else has the ball, a **cyan ring** marks the player you control (the arrow above that player's head also stays). After **var** — SWITCH, the cyan ring jumps to your new defender.
+
 ## Dribble moves (`var` + direction)
 
 | Direction you push | Move |

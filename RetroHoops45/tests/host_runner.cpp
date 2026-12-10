@@ -64,6 +64,7 @@ static int sceneShot(const char* out, int camMode) {
     stadium::renderFloor();
     stadium::renderStatic();
     hoop::renderOpaque();
+    hoop::renderRims(nets);
 
     // players in a few test poses
     struct P { Vec3 pos; float face; const gfx::SkinMesh* m; const pmodel::Look* l; int pose; } ps[] = {
@@ -163,7 +164,7 @@ static int matchShots(const char* prefix, float first, int count, float step, in
     display::init();
     game::Config cfg;
     cfg.home = home; cfg.away = away;
-    cfg.humanTeam = -1;
+    cfg.humanTeam = getenv("RH_HUMAN") ? atoi(getenv("RH_HUMAN")) : -1;   // a human side (idle pad) shows the user ring
     cfg.quarterSec = 4 * 60;
     cfg.league = league;
     cfg.seed = 77;
@@ -186,6 +187,124 @@ static int matchShots(const char* prefix, float first, int count, float step, in
                (unsigned)raster::g_stats.tris, m.ball.ph.pos.x, m.ball.ph.pos.y, m.ball.ph.pos.z, m.ball.mode, m.ball.holder);
         if (getenv("RH_DUMP")) for (int k = 0; k < 10; ++k) { const game::GPlayer& p = m.pl[m.lineup[k / 5][k % 5]]; printf("   p%d (%.1f %.1f) st %d\n", k, p.pos.x, p.pos.z, p.state); }
     }
+    return 0;
+}
+
+// Close-up net physics: rh45_host netlab <outdir> [slow]
+// Real ball physics with live nets, found with the game's own shot solver:
+// swish, rim-in, front-rim miss and a slam. One PNG per 60 Hz tick.
+struct NetScenario { const char* name; int kind; };   // kind: 0 swish, 1 rim-in, 2 miss, 3 slam
+
+static bool runShot(const Vec3& from, const phys::ShotPlan& plan, net::Net* nets, int* scored, bool* rim, int maxTicks) {
+    phys::BallState b; b.pos = from; b.vel = plan.vel; b.spin = plan.spin;
+    phys::ScoreTracker st; phys::World w; w.nets[0] = &nets[0]; w.nets[1] = &nets[1];
+    *scored = -1; *rim = false;
+    for (int i = 0; i < maxTicks; ++i) {
+        phys::StepResult r; phys::step(b, st, w, &r);
+        if (r.contacts & (phys::C_RIM)) *rim = true;
+        if (r.scoredHoop >= 0) *scored = r.scoredHoop;
+    }
+    return true;
+}
+
+static bool findScenario(int kind, Vec3* from, phys::ShotPlan* plan) {
+    const Vec3 rim = court::basketPos(1);
+    net::Net nets[2];
+    for (int attempt = 0; attempt < 400; ++attempt) {
+        float sideZ = -0.6f + 0.003f * (float)attempt;
+        *from = Vec3(rim.x - 5.2f, 2.45f, sideZ);
+        Vec3 dir = Vec3(rim.x - from->x, 0, rim.z - from->z).norm();
+        float off;
+        if (kind == 0) off = -0.02f + 0.0002f * (float)attempt;
+        else if (kind == 1) off = 0.125f + 0.0004f * (float)(attempt % 150);
+        else off = -0.17f - 0.0003f * (float)(attempt % 100);
+        Vec3 target = rim + dir * off;
+        float ang = (kind == 1 ? 47.0f : 51.0f) * PI / 180.0f;
+        if (!phys::solveLaunch(*from, target, ang, 22.0f, plan)) continue;
+        net::init(nets[0], court::basketPos(0)); net::init(nets[1], rim);
+        int sc; bool touched;
+        runShot(*from, *plan, nets, &sc, &touched, 240);
+        if (kind == 0 && sc == 1 && !touched) return true;
+        if (kind == 1 && sc == 1 && touched) return true;
+        if (kind == 2 && sc < 0 && touched) return true;
+    }
+    return false;
+}
+
+static int netLab(const char* outdir, bool slow) {
+    stadium::build(0, 5, stadium::Q_HIGH);
+    hoop::build(0);
+    ballmodel::build();
+    const Vec3 rim = court::basketPos(1);
+    static const NetScenario sc[] = {{"SWISH", 0}, {"RIM IN", 1}, {"FRONT RIM - NO GOOD", 2}, {"SLAM", 3}};
+    char path[512];
+    int frameNo = 0;
+    for (int s = 0; s < 4; ++s) {
+        net::Net nets[2];
+        net::init(nets[0], court::basketPos(0));
+        net::init(nets[1], rim);
+        phys::BallState b;
+        Vec3 from;
+        phys::ShotPlan plan;
+        if (sc[s].kind < 3) {
+            if (!findScenario(sc[s].kind, &from, &plan)) { printf("%s: no trajectory found\n", sc[s].name); continue; }
+            b.pos = from; b.vel = plan.vel; b.spin = plan.spin;
+        } else {
+            // the game's dunk: ball driven down through the ring, hands rip the front cords
+            b.pos = rim + Vec3(-0.03f, 0.60f, 0.0f);
+            b.vel = Vec3(0.25f, -4.2f, 0);
+            b.spin = Vec3();
+        }
+        phys::ScoreTracker st; phys::World w; w.nets[0] = &nets[0]; w.nets[1] = &nets[1];
+        Mat34 ori = Mat34::identity();
+        bool started = false, pulled = false;
+        int after = -1, ticks = 0, netTicks = 0, scored = 0;
+        float maxDev = 0;
+        while (ticks < 900) {
+            phys::StepResult r; phys::step(b, st, w, &r);
+            ballmodel::spinOrientation(ori, b.spin, phys::TICK);
+            ++ticks;
+            if (sc[s].kind == 3 && !pulled && b.pos.y < rim.y + 0.17f) {
+                net::dunkPull(nets[1], rim + Vec3(-0.15f, 0.05f, 0.0f), 1.0f);
+                pulled = true;
+            }
+            if (r.scoredHoop == 1) scored = 1;
+            if (r.contacts & phys::C_NET) ++netTicks;
+            float d = net::maxDeviation(nets[1]); if (d > maxDev) maxDev = d;
+            float dist = (b.pos - rim).len();
+            if (!started && (dist < 2.2f || sc[s].kind == 3)) started = true;
+            if (!started) continue;
+            if (after < 0 && (b.pos.y < rim.y - 0.9f || (dist > 1.6f && b.vel.y < 0 && b.pos.y < rim.y))) after = 0;
+            if (after >= 0 && ++after > 110) break;
+            // render
+            gfx::Camera cam; cam.vw = 320; cam.vh = 240; cam.fovY = 0.62f;
+            cam.lookAt(Vec3(rim.x - 1.30f, 2.98f, 1.62f), Vec3(rim.x - 0.06f, 2.80f, 0.0f));
+            gfx::beginFrame(cam, s_color, s_depth, 320, 240);
+            gfx::setLight(Vec3(0.25f, 0.9f, 0.35f), 0.40f, 0.55f, 0.22f);
+            gfx::clearBackground(0x10A4, 0x2126);
+            stadium::renderFloor();
+            stadium::renderStatic();
+            hoop::renderOpaque();
+            hoop::renderRims(nets);
+            ballmodel::draw(b.pos, ori, true);
+            stadium::renderCrowd((float)ticks * phys::TICK);
+            hoop::renderNet(nets[0]);
+            hoop::renderNet(nets[1]);
+            hoop::renderGlass();
+            font::textShadow(6, 6, sc[s].name, 0xFFE0, 0);
+            font::textShadow(6, 18, slow ? "1/3 SPEED" : "REAL TIME", 0xFFFF, 0);
+            char buf[96];
+            snprintf(buf, sizeof(buf), "NET: 84 KNOTS 156 CORDS  240 HZ  DEV %2d CM", (int)(net::maxDeviation(nets[1]) * 100.0f + 0.5f));
+            font::textShadow(6, 228, buf, 0xC618, 0);
+            int reps = slow ? 3 : 1;
+            for (int k = 0; k < reps; ++k) {
+                snprintf(path, sizeof(path), "%s/f_%05d.png", outdir, frameNo++);
+                hostshot::savePng(path, s_color, 320, 240, 2);
+            }
+        }
+        printf("%s: %d ticks, scored %d, net contact ticks %d, max net deviation %.3f m, frames to %d\n", sc[s].name, ticks, scored, netTicks, maxDev, frameNo);
+    }
+    printf("%d frames\n", frameNo);
     return 0;
 }
 
@@ -302,10 +421,12 @@ int main(int argc, char** argv) {
         return matchShots(argv[2], argc > 3 ? (float)atof(argv[3]) : 5, argc > 4 ? atoi(argv[4]) : 4, argc > 5 ? (float)atof(argv[5]) : 2,
                           argc > 6 ? atoi(argv[6]) : 0, argc > 7 ? atoi(argv[7]) : 0, argc > 8 ? atoi(argv[8]) : 5, argc > 9 && atoi(argv[9]));
     if (argc >= 3 && !strcmp(argv[1], "scene")) return sceneShot(argv[2], argc > 3 ? atoi(argv[3]) : 0);
+    if (argc >= 3 && !strcmp(argv[1], "netlab")) return netLab(argv[2], argc > 3 && atoi(argv[3]));
     if (argc >= 3 && !strcmp(argv[1], "clips"))
         return clipSheet(argv[2], argc > 3 ? atoi(argv[3]) : 0, argc > 4 ? (float)atof(argv[4]) : 0.5f, argc > 5 ? atoi(argv[5]) : -1);
     printf("usage: rh45_host bench [seconds]\n"
            "       rh45_host scene <out.png> [cam]\n"
+           "       rh45_host netlab <outdir> [slow]\n"
            "       rh45_host clips <out.png> [first] [t] [one]\n"
            "       rh45_host match <prefix> <first_s> <count> <step_s> [cam] [home] [away] [lebon]\n"
            "       rh45_host app <outdir> K:KEY H:KEY U:KEY W:frames S:name ...\n");

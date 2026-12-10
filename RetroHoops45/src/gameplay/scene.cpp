@@ -3,6 +3,7 @@
 #include "match_internal.h"
 #include "../entities/stadium.h"
 #include "../entities/hoop.h"
+#include "../entities/indicator.h"
 #include "../platform/display.h"
 
 using namespace m3d;
@@ -208,6 +209,7 @@ void render(Match& m, float alpha) {
     stadium::renderFloor();
     stadium::renderStatic();
     hoop::renderOpaque();
+    hoop::renderRims(m.nets);
     const gfx::Camera& c = gfx::camera();
     bool shadows = m.cfg.quality >= 1;
     if (m.replayActive) {
@@ -217,6 +219,17 @@ void render(Match& m, float alpha) {
         Mat34 ori = m.ball.orient;
         ballmodel::draw(replayBallPos(m), ori, true);
     } else {
+        // 2K-style floor rings: gold under the ball handler, cyan under the
+        // player you control when a team-mate (or the defence) has the ball
+        const int holder = m.ball.holder;
+        if (holder >= 0 && m.pl[holder].onCourt) {
+            const GPlayer& h = m.pl[holder];
+            indicator::draw(Vec3(h.pos.x, 0, h.pos.z), h.facing, h.scale, indicator::K_BALL, m.time);
+        }
+        if (m.human >= 0 && m.human != holder && m.pl[m.human].onCourt) {
+            const GPlayer& u = m.pl[m.human];
+            indicator::draw(Vec3(u.pos.x, 0, u.pos.z), u.facing, u.scale, indicator::K_USER, m.time);
+        }
         for (int i = 0; i < MAX_PLAYERS; ++i) {
             const GPlayer& p = m.pl[i];
             if (!p.active) continue;

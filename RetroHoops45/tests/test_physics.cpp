@@ -225,3 +225,135 @@ TEST(net, dunk_and_rim_reactions_differ) {
     CHECK(da > db);
     (void)ya; (void)yb;
 }
+
+// ---------------------------------------------------------------- soft-body net
+static float ringRadius(const net::Net& n, int r, float* y = 0) {
+    float rad = 0, yy = 0;
+    for (int k = 0; k < net::COLS; ++k) {
+        Vec3 p = n.pos[r * net::COLS + k] - n.center;
+        rad += fsqrt(p.x * p.x + p.z * p.z);
+        yy += p.y;
+    }
+    if (y) *y = yy / net::COLS;
+    return rad / net::COLS;
+}
+
+TEST(net, hangs_under_gravity_with_a_taper) {
+    net::Net n; net::init(n, court::basketPos(1));
+    float hd = net::hangDepth(n);
+    CHECK_MSG(hd > 0.43f && hd < 0.47f, "hang depth %.3f", hd);
+    float prevR = 1, prevY = 1;
+    for (int r = 0; r < net::RINGS; ++r) {
+        float y, rad = ringRadius(n, r, &y);
+        CHECK_MSG(rad < prevR && y < prevY, "ring %d radius %.3f y %.3f", r, rad, y);
+        prevR = rad; prevY = y;
+    }
+    float bottom = ringRadius(n, net::RINGS - 1);
+    CHECK_MSG(bottom > court::BALL_R && bottom < 0.15f, "bottom opening radius %.3f", bottom);
+    // the settled hang is a true rest state: woken without a disturbance it stays put and sleeps
+    net::wake(n);
+    BallState far; far.pos = Vec3(0, 1, 0);
+    float dev = 0;
+    for (int i = 0; i < 120; ++i) { net::step(n, far.pos, &far); if (net::maxDeviation(n) > dev) dev = net::maxDeviation(n); }
+    CHECK_MSG(dev < 0.003f, "rest drift %.4f", dev);
+    CHECK(!n.awake);
+}
+
+// A real jumper: the net catches the ball, pops, sways for a while and then sleeps
+TEST(net, swish_pops_sways_and_settles) {
+    const int shots = 4;
+    const float dist[shots] = {3.0f, 5.2f, 7.0f, 4.0f}, side[shots] = {0.0f, -0.3f, 0.2f, -1.0f};
+    for (int k = 0; k < shots; ++k) {
+        net::Net nets[2]; initNets(nets);
+        net::Net& n = nets[1];
+        const Vec3 c = n.center;
+        Vec3 from(c.x - dist[k], 2.45f, side[k]);
+        ShotPlan plan;
+        CHECK(solveLaunch(from, c, 51.0f * PI / 180.0f, 22.0f, &plan));
+        BallState b; b.pos = from; b.vel = plan.vel; b.spin = plan.spin;
+        ScoreTracker st; World w; w.nets[0] = &nets[0]; w.nets[1] = &nets[1];
+        float restBottom; ringRadius(n, net::RINGS - 1, &restBottom);
+        float vin = -1, vout = -1, rise = 0, topBottom = -1;
+        int exitT = -1, lastSway = -1, sleepT = -1, scored = 0;
+        for (int i = 0; i < 60 * 10; ++i) {
+            StepResult r; step(b, st, w, &r);
+            if (r.scoredHoop == 1) scored = 1;
+            if (vin < 0 && b.pos.y < c.y + 0.05f) vin = fsqrt(b.vel.x * b.vel.x + b.vel.z * b.vel.z);
+            if (vin >= 0 && exitT < 0 && b.pos.y < c.y - 0.75f) { exitT = i; vout = fsqrt(b.vel.x * b.vel.x + b.vel.z * b.vel.z); }
+            float by; ringRadius(n, net::RINGS - 1, &by);
+            if (vin >= 0 && by - restBottom > rise) { rise = by - restBottom; topBottom = by; }
+            if (exitT >= 0 && net::maxDeviation(n) > 0.02f) lastSway = i;
+            if (exitT >= 0 && sleepT < 0 && !n.awake) sleepT = i;
+        }
+        CHECK(scored);
+        CHECK_MSG(vout < vin * 0.6f, "shot %d: horizontal speed %.2f -> %.2f", k, vin, vout);
+        CHECK_MSG(rise > 0.06f && rise < 0.35f, "shot %d: bottom pop %.3f", k, rise);
+        CHECK_MSG(topBottom < -0.10f, "shot %d: bottom flipped to %.3f below the rim", k, -topBottom);
+        CHECK_MSG(lastSway - exitT > 48, "shot %d: sway lasted %.2f s", k, (lastSway - exitT) / 60.0f);
+        CHECK_MSG(sleepT > 0 && sleepT - exitT < 60 * 8, "shot %d: slept %d ticks after exit", k, sleepT - exitT);
+    }
+}
+
+TEST(net, dunk_bends_the_rim_and_it_snaps_back) {
+    net::Net n; net::init(n, court::basketPos(0));
+    net::dunkPull(n, court::basketPos(0) + Vec3(0.15f, 0.05f, 0), 1.0f);
+    BallState far; far.pos = Vec3(0, 1, 0);
+    float peak = 0, low = 0, topDrop = 0;
+    int i = 0;
+    for (; i < 60 * 10 && n.awake; ++i) {
+        net::step(n, far.pos, &far);
+        float f = net::rimFlex(n);
+        if (f > peak) peak = f;
+        if (f < low) low = f;
+        // the loops tied to the front of the rim ride down with it
+        for (int k = 0; k < net::COLS; ++k) { float d = n.rest[k].y - n.pos[k].y; if (d > topDrop) topDrop = d; }
+    }
+    CHECK_MSG(peak > 0.06f && peak < 0.20f, "rim flex peak %.3f rad", peak);
+    CHECK_MSG(low < -0.01f, "rim did not ring back (%.3f)", low);
+    CHECK_MSG(topDrop > 0.03f, "top loops dropped %.3f m", topDrop);
+    CHECK(!n.awake);
+    CHECK(net::rimFlex(n) == 0.0f);
+    CHECK_MSG(net::maxDeviation(n) < 0.01f, "settled deviation %.3f", net::maxDeviation(n));
+}
+
+TEST(net, knots_stay_below_the_ring_and_off_the_glass) {
+    for (int h = 0; h < 2; ++h) {
+        net::Net n; net::init(n, court::basketPos(h));
+        const float s = court::hoopSign(h);
+        BallState far; far.pos = Vec3(0, 1, 0);
+        float worstBoard = -1, worstTop = -1;
+        for (int k = 0; k < 6; ++k) {
+            if (k & 1) net::shake(n, 8.0f); else net::dunkPull(n, n.center + Vec3(-s * 0.15f, 0.05f, 0), 1.0f);
+            for (int i = 0; i < 40; ++i) {
+                net::step(n, far.pos, &far);
+                for (int j = net::COLS; j < net::NODES; ++j) {
+                    const Vec3& p = n.pos[j];
+                    if (p.y > court::BOARD_BOTTOM - 0.07f) {
+                        float pen = s * p.x - court::BOARD_FACE;
+                        if (pen > worstBoard) worstBoard = pen;
+                    }
+                    float top = p.y - court::RIM_H;
+                    if (top > worstTop) worstTop = top;
+                }
+            }
+        }
+        CHECK_MSG(worstBoard < 0, "hoop %d: knot %.3f m into the glass", h, worstBoard);
+        CHECK_MSG(worstTop < 0, "hoop %d: knot %.3f m above the ring", h, worstTop);
+    }
+}
+
+TEST(net, fixed_point_solver_is_deterministic) {
+    net::Net a, b;
+    net::init(a, court::basketPos(1)); net::init(b, court::basketPos(1));
+    const Vec3 c = court::basketPos(1);
+    for (int i = 0; i < 90; ++i) {
+        BallState ba; ba.pos = c + Vec3(0.05f, 0.25f - 0.012f * i, 0.01f); ba.vel = Vec3(0.3f, -2.5f, 0);
+        BallState bb = ba;
+        Vec3 from = ba.pos + Vec3(0, 0.04f, 0);
+        if (i == 5) { net::shake(a, 4.0f); net::shake(b, 4.0f); }
+        net::step(a, from, &ba); net::step(b, from, &bb);
+        CHECK(ba.vel.x == bb.vel.x && ba.vel.y == bb.vel.y && ba.vel.z == bb.vel.z);
+    }
+    CHECK(memcmp(a.q, b.q, sizeof(a.q)) == 0);
+    CHECK(memcmp(a.qp, b.qp, sizeof(a.qp)) == 0);
+}

@@ -30,11 +30,30 @@ These numbers come from the host benchmark but **do not depend on the CPU**: the
 
 | Quality | Triangles drawn per frame (avg / max) | Pixels filled per frame (avg) | Crowd sprites |
 |---|---|---|---|
-| LOW | 4,543 / 4,897 | ~97,100 | 1,336, half drawn per frame |
-| MEDIUM | 6,901 / 7,568 | ~97,100 | 3,204 |
-| HIGH | 6,901 / 7,568 (broadcast camera) | ~97,100 | 3,600 |
+| LOW | 4,637 / 5,038 | ~97,350 | 1,336, half drawn per frame |
+| MEDIUM | 6,996 / 7,713 | ~97,300 | 3,204 |
+| HIGH | 6,996 / 7,713 (broadcast camera) | ~97,300 | 3,600 |
+
+These include the player rings (two flat decals of 24 segments under the ball handler and the controlled player) and the flexing rims (each rim is now its own mesh so it can bend).
 
 On the device, the rasterizer's inner loops are integer-only, because the ARM926EJ-S has no FPU. Gameplay, physics and transforms use `float`, which the compiler implements in software on this CPU (soft-float).
+
+### Soft-body net cost: device figure is an **ESTIMATE, UNTESTED**
+
+Each net has 84 knots and 156 cords. While a net is awake, each 60 Hz tick runs 4 sub-steps × 4 relaxation passes over every cord, which is 2,496 cord solves per tick.
+
+The cord, integration and solid passes compile to integer-only ARM code with no library calls. This was checked in the disassembly of `net.o`: `satisfy`, `integrate` and `clampSolids` contain no `bl` instructions.
+
+**How the estimate was made.** A taut cord takes about 96 ARM instructions in `satisfy` (about 126 when rope friction applies), including 8 multiplies. That is roughly 130 cycles on an ARM926EJ-S. 2,496 solves × ~130 cycles ≈ 325,000 cycles, plus integration and the ball tests.
+
+**About 0.7–1.2 ms per awake net per tick at 396 MHz.** This is an estimate from instruction counts and has **not been measured on a calculator**.
+
+When this cost applies:
+- A net is awake only while it moves: about 2–3 s after the ball reaches it or the rim is hit.
+- Normally only one net is awake at a time.
+- A settled net with the ball more than 0.75 m away sleeps. A sleeping net costs one distance check per tick.
+
+For scale: at 30 FPS (two ticks per frame), an awake net would take about 1.5–2.5 ms of a 33 ms frame.
 
 ## 2. Desktop / host: MEASURED
 
@@ -54,30 +73,49 @@ The benchmark plays 60 s of game time (3,600 ticks) of an AI-vs-AI franchise-rul
 
 | Quality | Frame (3D + HUD) avg | Frame worst | Physics + AI tick | Host FPS equivalent |
 |---|---|---|---|---|
-| LOW | 0.544 ms | 3.708 ms | 0.011 ms | ~1,770 |
-| MEDIUM | 0.805 ms | 3.572 ms | 0.011 ms | ~1,210 |
-| HIGH | 0.817 ms | 4.111 ms | 0.011 ms | ~1,190 |
+| LOW | 0.527 ms | 0.957 ms | 0.011 ms | ~1,820 |
+| MEDIUM | 0.859 ms | 4.334 ms | 0.013 ms | ~1,130 |
+| HIGH | 0.898 ms | 2.298 ms | 0.015 ms | ~1,080 |
 
 Raw output of that run:
 
 ```
 RETRO HOOPS 45 host benchmark (60 s of game time per quality)
   LOW   ARENA + CROWD: meshes 25568 B + court textures 728280 B + crowd 29640 B = 783488 B (0.75 MB)
-  LOW   mesh arena 433224 of 655360 B (arena + players + hoops), crowd 1336 spectators (29640 B), court textures 728280 B
-  LOW   frame 0.544 ms (worst 3.708)  tick 0.011 ms  tris avg 4543 max 4897  pixels avg 97140  -> host 1769 FPS
+  LOW   mesh arena 438752 of 655360 B (arena + players + hoops), crowd 1336 spectators (29640 B), court textures 728280 B
+  LOW   frame 0.527 ms (worst 0.957)  tick 0.011 ms  tris avg 4637 max 5038  pixels avg 97352  -> host 1818 FPS
   MED   ARENA + CROWD: meshes 30128 B + court textures 728280 B + crowd 29640 B = 788048 B (0.75 MB)
-  MED   mesh arena 437784 of 655360 B (arena + players + hoops), crowd 3204 spectators (29640 B), court textures 728280 B
-  MED   frame 0.805 ms (worst 3.572)  tick 0.011 ms  tris avg 6901 max 7568  pixels avg 97095  -> host 1208 FPS
+  MED   mesh arena 443312 of 655360 B (arena + players + hoops), crowd 3204 spectators (29640 B), court textures 728280 B
+  MED   frame 0.859 ms (worst 4.334)  tick 0.013 ms  tris avg 6996 max 7713  pixels avg 97307  -> host 1129 FPS
   HIGH  ARENA + CROWD: meshes 30128 B + court textures 728280 B + crowd 29640 B = 788048 B (0.75 MB)
-  HIGH  mesh arena 437784 of 655360 B (arena + players + hoops), crowd 3600 spectators (29640 B), court textures 728280 B
-  HIGH  frame 0.817 ms (worst 4.111)  tick 0.011 ms  tris avg 6901 max 7568  pixels avg 97095  -> host 1191 FPS
-sizes: MeshBuilder (build-time scratch) 43412 B, Match 58272 B, franchise::State 44460 B, league 19080 B, Settings 24 B, framebuffer 153600 B, depth 153600 B
+  HIGH  mesh arena 443312 of 655360 B (arena + players + hoops), crowd 3600 spectators (29640 B), court textures 728280 B
+  HIGH  frame 0.898 ms (worst 2.298)  tick 0.015 ms  tris avg 6996 max 7713  pixels avg 97307  -> host 1079 FPS
+sizes: MeshBuilder (build-time scratch) 43412 B, Match 64272 B, franchise::State 44460 B, league 19080 B, Settings 24 B, framebuffer 153600 B, depth 153600 B
 ```
 
 **These host numbers say nothing reliable about calculator FPS.** The host CPU is a different architecture with hardware floating point, a large cache and a clock about 6× higher than the CX II's 396 MHz. They are useful for comparing quality levels and for catching performance regressions.
 
+### Before/after the soft-body net and player rings (A/B, same machine, back to back)
+
+This shared container's timings vary by ±20–40% from run to run. So the previous version (the commit before the soft-body net and rings) and this version were built side by side and benchmarked alternately with `bench 30`.
+
+| Run | Version | LOW frame / tick | MEDIUM frame / tick | HIGH frame / tick |
+|---|---|---|---|---|
+| 1 | before | 0.656 / 0.013 ms | 1.008 / 0.015 ms | 1.043 / 0.015 ms |
+| 1 | after | 0.512 / 0.009 ms | 0.737 / 0.010 ms | 0.729 / 0.010 ms |
+| 2 | before | 0.530 / 0.010 ms | 0.894 / 0.013 ms | 0.741 / 0.010 ms |
+| 2 | after | 0.508 / 0.009 ms | 0.821 / 0.011 ms | 0.777 / 0.010 ms |
+
+The new version was not slower in either pair; the differences are within this machine's noise. It draws about 80 more triangles per frame on average (4,429 → 4,510 on LOW over 30 s).
+
+**Net solver alone (host, measured).** A scratch micro-benchmark stepped one awake net for 20,000 ticks:
+- ball away: 22–24 µs per tick;
+- ball moving through the net: 26–30 µs per tick.
+
+The device estimate is in §1.
+
 Other host timings (same machine):
-- Full test suite (`make test`): 54 tests, about 8 s in total. It includes 6 full Lebon games and a full simulated franchise season with playoffs.
+- Full test suite (`make test`): 59 tests, 6,140 checks, about 8–18 s in total depending on machine load. It includes 6 full Lebon games and a full simulated franchise season with playoffs.
 - Simulating a franchise season, possession model for 45 teams × 88 games: about 25 ms.
 
 ## 3. Graphics quality presets
@@ -101,12 +139,12 @@ From `arm-none-eabi-size`, `genzehn --info` and the benchmark's allocation accou
 
 | Item | Bytes |
 |---|---|
-| `dist/RetroHoops45.tns` on the calculator (compressed Zehn) | **226,614** |
-| Zehn executable (inside the .tns) | 213,882 |
-| Memory needed to load (genzehn: "bytes needed to load") | **1,074,360** |
-| `.text` (code + read-only data) | 331,748 |
-| `.data` | 35,416 |
-| `.bss` (zero-initialised statics) | 697,896 |
+| `dist/RetroHoops45.tns` on the calculator (compressed Zehn) | **231,005** |
+| Zehn executable (inside the .tns) | 218,273 |
+| Memory needed to load (genzehn: "bytes needed to load") | **1,089,444** |
+| `.text` (code + read-only data) | 337,488 |
+| `.data` | 35,432 |
+| `.bss` (zero-initialised statics) | 707,088 |
 
 Largest static buffers in `.bss`/`.data`:
 
@@ -115,7 +153,7 @@ Largest static buffers in `.bss`/`.data`:
 | `display::s_fb` | 153,600 | 320×240 RGB565 back buffer |
 | `game::s_depth` | 153,600 | 16-bit depth buffer |
 | `app::s_frozen` | 153,600 | Last match frame, shown behind the pause menu and other menus |
-| `app::g_match` | 54,828 | The match state: up to 20 player slots, ball, nets, referees |
+| `app::g_match` | 60,832 | The match state: up to 20 player slots, ball, both soft-body nets (fixed-point state plus a float mirror), referees |
 | `game::s_replay` | 51,000 | Instant-replay ring buffer |
 | `app::g_fr` | 44,460 | Franchise state (schedule, records, 360 player stat lines, playoffs) |
 | `ui::s_cache` | 20,208 | Cached team emblems for menus |
@@ -127,14 +165,14 @@ Largest static buffers in `.bss`/`.data`:
 | Allocation | Bytes |
 |---|---|
 | Renderer mesh arena: capacity, allocated once | 655,360 |
-| ↳ used by a game: arena, player and referee meshes, hoops, ball | 433,224 (LOW) / 437,784 (MED, HIGH) |
+| ↳ used by a game: arena, player and referee meshes, hoops, rims, player rings, ball | 438,752 (LOW) / 443,312 (MED, HIGH) |
 | Court texture with 3 mip levels | 728,280 |
 | Crowd data, 3,600 spectators maximum | 29,640 |
 | Player-model mesh builder (kept) | 43,412 |
 | Arena/hoop mesh builders (temporary, freed after building) | 43,412 peak |
 | **Heap total at peak** | **≈ 1.50 MB** |
 
-**Estimated total RAM in a game: about 2.6 MB** (1.07 MB image + 1.50 MB heap). The CX II has 64 MB of SDRAM, shared with the OS.
+**Estimated total RAM in a game: about 2.6 MB** (1.09 MB image + 1.50 MB heap). The CX II has 64 MB of SDRAM, shared with the OS.
 
 ### Arena + crowd budget (requirement: under 1 MB)
 
